@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "550477551026",
+    "project_id": "jrun-85493",
+    "storage_bucket": "jrun-85493.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:550477551026:android:15ad2330cc97f7918500ab",
+        "android_client_info": {
+          "package_name": "com.lianyewsheng.jrun"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDz6ONs3X1PDLNqM06qP7JjL0Z-BjqhjaU"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
