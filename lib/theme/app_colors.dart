@@ -1,0 +1,84 @@
+import 'package:flutter/material.dart';
+
+/// Colours taken from DESIGN.md ("Kinetic Amber").
+/// The prose palette is used for the brand colours; the Material-style
+/// tokens in the YAML header are only used where the prose has no value
+/// (primaryDark for text links, error for form errors).
+class AppColors {
+  AppColors._();
+
+  // Surfaces
+  static const canvas = Color(0xFFFAF7F1); // warm cream base
+  static const surface = Color(0xFFFFFFFF);
+  static const tint = Color(0xFFFDEFE2); // light amber tint
+  static const hairline = Color(0xFFF0E7DC);
+
+  // Brand
+  static const primary = Color(0xFFDE8A46); // amber
+  static const primaryDark = Color(0xFF914C09); // YAML "primary"
+  static const secondary = Color(0xFF4E9F6E); // sage green
+  static const coral = Color(0xFFE06D53); // pause / stop / warnings only
+
+  // Text
+  static const ink = Color(0xFF2B2420);
+  static const muted = Color(0xFF8A7F73);
+  static const mutedSoft = Color(0x998A7F73); // muted @ 60%
+
+  // Feedback
+  static const error = Color(0xFFBA1A1A); // YAML "error"
+
+  // Borders and shadows (alpha pre-computed to avoid withOpacity)
+  static const outlineSoft = Color(0x66D9C2B4); // outline-variant @ 40%
+  static const outlineVariant = Color(0xFFD9C2B4);
+  static const onSurfaceVariant = Color(0xFF534439); // inactive nav items
+  static const surfaceLow = Color(0xFFFFF1EA); // avatar background
+  static const errorSoft = Color(0xCCBA1A1A); // error @ 80%
+  static const dividerSoft = Color(0x33D9C2B4); // outline-variant @ 20%
+  static const statDivider = Color(0x4DD9C2B4); // outline-variant @ 30%
+  static const amberBorder = Color(0x14DE8A46); // primary @ 8%
+  static const avatarBorder = Color(0x33DE8A46); // primary @ 20%
+  static const shadowInk4 = Color(0x0A2B2420);
+  static const shadowInk2 = Color(0x052B2420);
+  static const shadowAmber35 = Color(0x59DE8A46);
+}
+
+class AppShadows {
+  AppShadows._();
+
+  /// Level 1 - surface cards.
+  static const List<BoxShadow> card = [
+    BoxShadow(
+        color: AppColors.shadowInk4,
+        offset: Offset(0, 8),
+        blurRadius: 24,
+        spreadRadius: -4),
+    BoxShadow(
+        color: AppColors.shadowInk2,
+        offset: Offset(0, 2),
+        blurRadius: 6,
+        spreadRadius: -1),
+  ];
+
+  /// Level 2 - floating bottom navigation capsule.
+  static const List<BoxShadow> dock = [
+    BoxShadow(
+        color: Color(0x142B2420),
+        offset: Offset(0, 12),
+        blurRadius: 32,
+        spreadRadius: -4),
+    BoxShadow(
+        color: Color(0x0FDE8A46),
+        offset: Offset(0, 4),
+        blurRadius: 12,
+        spreadRadius: -2),
+  ];
+
+  /// Amber glow under the primary button.
+  static const List<BoxShadow> button = [
+    BoxShadow(
+        color: AppColors.shadowAmber35,
+        offset: Offset(0, 10),
+        blurRadius: 24,
+        spreadRadius: -4),
+  ];
+}
