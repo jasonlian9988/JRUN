@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_text.dart';
-import '../../widgets/auth_widgets.dart';
 import '../../widgets/jrun_bottom_nav.dart';
 import '../profile/profile_page.dart';
+import '../run/gps_lab_screen.dart';
 
 /// Signed-in shell: four tabs plus the centre Run action.
 class MainShell extends StatefulWidget {
@@ -18,7 +18,7 @@ class _MainShellState extends State<MainShell> {
 
   void _openRun() {
     Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => const _RunPlaceholderScreen()),
+      MaterialPageRoute(builder: (_) => const GpsLabScreen()),
     );
   }
 
@@ -90,41 +90,6 @@ class _PlaceholderTab extends StatelessWidget {
             const SizedBox(height: 6),
             Text(message,
                 textAlign: TextAlign.center, style: AppText.bodyMuted),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// Stand-in until the GPS tracking screen exists.
-class _RunPlaceholderScreen extends StatelessWidget {
-  const _RunPlaceholderScreen();
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      body: SafeArea(
-        child: Column(
-          children: [
-            Align(
-              alignment: Alignment.centerLeft,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-                child: CircleIconButton(
-                  icon: Icons.arrow_back,
-                  tooltip: 'Back',
-                  onPressed: () => Navigator.of(context).pop(),
-                ),
-              ),
-            ),
-            const Expanded(
-              child: _PlaceholderTab(
-                icon: Icons.play_arrow_rounded,
-                title: 'Run tracking',
-                message: 'GPS tracking will be built here.',
-              ),
-            ),
           ],
         ),
       ),
