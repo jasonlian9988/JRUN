@@ -1,0 +1,143 @@
+# AGENTS.md - JRun
+
+Read this file first, then `docs/STATUS.md`. Keep both in mind for every task.
+
+## 1. What this project is
+JRun is a running-tracker **Android** app, built by **one student** as a university
+Final Year Project (FYP). Users record GPS runs (also offline), see history with a
+route map and km splits, see weekly/monthly progress, a weekly leaderboard, running
+events in Malaysia filtered by state, and a 5K/10K finishing-time prediction.
+
+Deadlines: **feature freeze 13 Nov 2026**, final system testing 20 Nov, draft report
+4 Dec, **final report 11 Dec 2026** (14-15 Dec is buffer only). The schedule has
+almost no slack. Prefer the smallest change that works.
+
+## 2. How to work with the student
+- The student writes Chinese. **Reply in Chinese** (keep technical terms in English).
+  Code, comments, commit messages and docs are in **English**.
+- Be direct. Do not flatter and do not agree by default. If an idea is weak, has a
+  logic problem or lacks evidence, say so with a concrete reason.
+- Guide step by step and always say how to verify a change (command or manual check).
+- **Never invent** APIs, package versions, prices or quotas. If unsure, say so and
+  check (read the code, run a command, read package docs in `.pub-cache`).
+- A lot of the existing code was written by another AI assistant that could **not
+  compile or run Flutter**. Treat `flutter analyze` and `flutter test` as the source
+  of truth, not the code's apparent correctness.
+- You cannot run the app on a phone. The student tests on a physical **realme C55**
+  (Windows PC, PowerShell, Android Studio). Ask the student to run on-device checks
+  and tell you the result; do not assume they passed.
+- Before large refactors, new dependencies, or schema changes: **ask first**.
+
+## 3. Hard constraints (do not break)
+- **Firebase Spark plan only. Never require Blaze** (no credit card). Therefore:
+  no Cloud Functions, no Cloud Storage (so no avatar upload), no phone auth,
+  no Google Maps Platform (using it would auto-upgrade the project to Blaze).
+- Maps: `flutter_map` + OpenStreetMap tiles. OSM's public tile server forbids heavy
+  use and offline pre-downloading; a real User-Agent (`AppConfig.userAgentPackageName`)
+  and visible attribution are required. Prototype scale only.
+- Email/password auth with **email verification link** (no OTP codes: not possible
+  securely without a server). Firestore rules require `email_verified == true`.
+- Android only. Do not add iOS work.
+- Do not add `permission_handler` (latest version needs compileSdk 37, build broke).
+- Do not run `flutter pub upgrade` or bump versions without asking.
+- Never print, edit or commit secrets: `android/app/google-services.json`,
+  `lib/firebase_options.dart`, any service-account JSON, SSH keys.
+- No external ML dataset for prediction (two public race datasets were evaluated and
+  rejected: one result per bib, no person ID, same-day events). Use the Riegel
+  formula T2 = T1 * (D2/D1)^1.06 as default, optionally fit a per-user exponent by
+  least squares on the user's own runs (clamp roughly 1.00-1.15). Predictions are
+  computed on device and **not stored**. Do not use pace/speed as regression
+  features (collinear with distance/duration; target leakage).
+
+## 4. Stack and commands
+Flutter (Dart 3), Provider (`ChangeNotifier` MVVM), `firebase_core`, `firebase_auth`,
+`cloud_firestore`, `geolocator` + `geolocator_android` (foreground service),
+`flutter_map` + `latlong2`, `google_fonts` (Lexend, Plus Jakarta Sans; fetched at
+runtime for now, must be bundled before testing phase because the app is used offline).
+
+```
+flutter pub get
+flutter analyze
+flutter test
+flutter devices
+flutter run -d <device id>
+```
+Run `flutter analyze` and `flutter test` before saying a task is done, and report the
+real output.
+
+## 5. Architecture (lib/)
+```
+View (widgets) -> ViewModel (ChangeNotifier) -> Repository / Service -> Firestore / plugins
+                                   \-> domain/ (pure Dart, no Flutter imports, unit-tested)
+```
+- `main.dart`: providers + `AuthGate` (signed out -> Login; signed in, unverified ->
+  VerifyEmail; verified -> `ProfileGate` -> profile setup or `MainShell`).
+- `config/app_config.dart`: OSM tile URL and User-Agent package name (**TODO: student
+  must set it to the real applicationId**).
+- `domain/geo_utils.dart`: `haversineMeters`, `weekIdFor` (ISO week in Malaysia time UTC+8, Monday start).
+- `domain/run_session.dart`: `RunSession` turns GPS fixes into distance, moving time
+  (pauses excluded), km splits, route and the longest GPS gap. Distance = median of the
+  last 5 fixes, steps >= 5 m, fixes with accuracy > 25 m ignored, smoothing restarts on
+  resume, tail flushed on pause/finish (rejects a lone jump > 40 m). Injectable clock.
+- `models/`: `UserProfile`, `RunningActivity`.
+- `repositories/`: `AuthRepository`, `UserRepository`, `ActivityRepository`
+  (batch write: activity + leaderboard entry + user counters; works offline).
+- `services/location_tracking_service.dart`: permission check and the location stream
+  (`foreground: true` uses the geolocator foreground service + notification).
+- `viewmodels/`: `AuthViewModel`, `ProfileSetupViewModel`, `ProfileStore`, `RunViewModel`.
+- `views/`: `auth/`, `profile/`, `shell/main_shell.dart` (bottom nav; Home/Events/Rank are
+  placeholders), `run/run_screen.dart`, `run/gps_lab_screen.dart` (debug experiment
+  screen), `history/` (list + detail with map and splits).
+- `widgets/`: shared auth widgets, floating bottom nav, `route_maps.dart` (flutter_map),
+  `route_thumbnail.dart` (hand-drawn route preview, no tiles).
+- `theme/`: `AppColors`, `AppText`, `AppTheme`. `utils/`: `format.dart`, `validators.dart`.
+- Tests in `test/`: `geo_utils_test`, `run_session_test`, `format_test`.
+
+## 6. Firestore (NoSQL; the ERD is a logical model)
+```
+users/{uid}                          displayName, age?, heightCm?, weightKg?, totalDistanceKm, runCount, createdAt, updatedAt
+users/{uid}/activities/{id}          startedAt, endedAt, durationSeconds (moving), distanceKm, route: [GeoPoint],
+                                     weekId ("2026-W43"), splitSeconds: [int] (per full km), maxGapSeconds, createdAt
+leaderboards/{weekId}/entries/{uid}  displayName, totalDistanceKm, updatedAt   (rank is NOT stored; order by totalDistanceKm, limit 50)
+events/{id}                          name, description, date, stateCode, city, venue, organiserName, officialUrl, status,
+                                     updatedAt, categories: [{name, distanceKm, registrationUrl}]   (admin-entered in console)
+```
+
+### events.status
+Stored as a lowercase string: `open` (default), `closed` (registration closed or sold
+out, event still ahead), `cancelled`. `upcoming` and `past` are NOT stored; they are
+derived from `date`. List query: stateCode == X and date >= start of today in Malaysia
+time (UTC+8), ordered by date. Missing or unknown status counts as `open`. UI: open =
+normal; closed = shown with a "Registration closed" badge and no register link;
+cancelled = filtered out client-side. Test-only events are named "[TEST] ..." and must be
+deleted before the final demo. Never invent real events; every real event needs an
+officialUrl and a source note in docs.
+
+Rules summary: `signedIn()` = authenticated AND `email_verified`; users and their activities are
+owner-only; leaderboard entries readable by any signed-in user, writable by the owner,
+no delete; events read-only. A single-field index exemption for `activities.route` exists.
+Known limitation: leaderboard totals are written by the client (no Cloud Functions), so
+they can be tampered with. Malaysian states are a Dart constant list, not a collection.
+Use `WriteBatch`, not transactions (transactions need to be online).
+
+## 7. Design system ("Kinetic Amber", see `docs/DESIGN.md` and `docs/design/*.html`)
+Colors: canvas `#FAF7F1`, surface `#FFFFFF`, tint `#FDEFE2`, amber primary `#DE8A46`,
+dark amber (text links) `#914C09`, sage `#4E9F6E`, coral `#E06D53` (**only** pause/stop/warnings),
+ink `#2B2420`, muted `#8A7F73`, error `#BA1A1A`. Fonts: Lexend (headlines, numbers, tabular
+figures), Plus Jakarta Sans (body). Pill buttons (56 px), cards radius ~24, inputs radius 16.
+Use `AppColors` / `AppText`; do not hard-code colors. The HTML mock-ups are **references**:
+several mock-ups contain features that do NOT exist and must not be built (see section 8).
+
+## 8. Scope decisions
+Removed on purpose: weekly challenges, badges, avatar upload, Google sign-in, phone
+verification, shop/orders/e-tickets, third-party tracking apps, email change, settings
+page, calories, heart rate, sharing, bookmarks, elevation, "GPS verified", route naming.
+Splits are in scope (km | pace | bar; no elevation column).
+
+## 9. Conventions
+- Business logic goes in `domain/` or ViewModels, never in widgets. Firestore only
+  through repositories. English UI strings. Small, reviewable diffs.
+- Add or update unit tests for any change in `domain/` or `utils/`.
+- Commit style: `feat(scope): ...`, `fix(scope): ...`. Do not commit unless asked.
+- Keep `docs/` in sync: when you change a data field or a class, tell the student which
+  diagram/report sections need updating (class diagram, ERD, data dictionary).
