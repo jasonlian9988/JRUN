@@ -17,7 +17,8 @@ class GpsLabScreen extends StatefulWidget {
   State<GpsLabScreen> createState() => _GpsLabScreenState();
 }
 
-class _GpsLabScreenState extends State<GpsLabScreen> {
+class _GpsLabScreenState extends State<GpsLabScreen>
+    with WidgetsBindingObserver {
   final _service = LocationTrackingService();
   StreamSubscription<Position>? _sub;
 
@@ -28,6 +29,13 @@ class _GpsLabScreenState extends State<GpsLabScreen> {
   String? _onceResult;
   bool _onceBusy = false;
   Timer? _noFixTimer;
+
+  // Background (screen off / other app) measurements
+  DateTime? _bgSince;
+  int _bgTotalSec = 0;
+  int _fixesInBackground = 0;
+  int _gapsOver5 = 0;
+  final List<String> _lifecycleLog = [];
 
   bool _tracking = false;
   String? _message;
@@ -56,11 +64,31 @@ class _GpsLabScreenState extends State<GpsLabScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _refreshStatus();
+  }
+
+  /// Records when the app goes to the background (screen locked or another
+  /// app in front) so the screen-off duration is measured, not remembered.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (!_tracking) return;
+    final now = DateTime.now();
+    if (state == AppLifecycleState.paused && _bgSince == null) {
+      _bgSince = now;
+      _lifecycleLog.insert(0, '${_hms(now)}  app went to background');
+    } else if (state == AppLifecycleState.resumed && _bgSince != null) {
+      final secs = now.difference(_bgSince!).inSeconds;
+      _bgTotalSec += secs;
+      _bgSince = null;
+      _lifecycleLog.insert(0, '${_hms(now)}  back in app (${secs}s away)');
+    }
+    if (mounted) setState(() {});
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _noFixTimer?.cancel();
     _sub?.cancel();
     super.dispose();
@@ -84,6 +112,11 @@ class _GpsLabScreenState extends State<GpsLabScreen> {
     _lastSmooth = null;
     _skipped = 0;
     _maxGapSec = 0;
+    _bgSince = null;
+    _bgTotalSec = 0;
+    _fixesInBackground = 0;
+    _gapsOver5 = 0;
+    _lifecycleLog.clear();
   }
 
   Future<void> _refreshStatus() async {
@@ -183,6 +216,7 @@ class _GpsLabScreenState extends State<GpsLabScreen> {
     if (!mounted) return;
     setState(() {
       if (_fixCount == 0) _message = null;
+      if (_bgSince != null) _fixesInBackground++;
       final now = _when(p);
       _firstFixTime ??= now;
 
@@ -192,6 +226,7 @@ class _GpsLabScreenState extends State<GpsLabScreen> {
             prev.latitude, prev.longitude, p.latitude, p.longitude);
         final gap = now.difference(_when(prev)).inSeconds;
         if (gap > _maxGapSec) _maxGapSec = gap;
+        if (gap > 5) _gapsOver5++;
       }
       _last = p;
       _fixCount++;
@@ -291,6 +326,12 @@ class _GpsLabScreenState extends State<GpsLabScreen> {
                       ('Fixes received', '$_fixCount'),
                       ('Span first to last fix', _span()),
                       ('Longest gap between fixes', '$_maxGapSec s'),
+                      ('Gaps longer than 5 s', '$_gapsOver5'),
+                      (
+                        'Time in background / screen off',
+                        '${_bgTotalSec ~/ 60}m ${_bgTotalSec % 60}s'
+                      ),
+                      ('Fixes received in background', '$_fixesInBackground'),
                     ],
                   ),
                   const SizedBox(height: 12),
@@ -377,6 +418,19 @@ class _GpsLabScreenState extends State<GpsLabScreen> {
                         'last 5 fixes, steps >= 5 m. Compare both with the '
                         'real distance you walked.',
                   ),
+                  const SizedBox(height: 16),
+                  Text('BACKGROUND LOG', style: AppText.labelUnit),
+                  const SizedBox(height: 8),
+                  if (_lifecycleLog.isEmpty)
+                    Text('None yet.', style: AppText.bodyMuted)
+                  else
+                    for (final l in _lifecycleLog.take(6))
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 2),
+                        child: Text(l,
+                            style: AppText.bodySm
+                                .copyWith(color: AppColors.onSurfaceVariant)),
+                      ),
                   const SizedBox(height: 16),
                   Text('RECENT FIXES', style: AppText.labelUnit),
                   const SizedBox(height: 8),

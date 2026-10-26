@@ -8,6 +8,7 @@ import '../../theme/app_text.dart';
 import '../../viewmodels/auth_viewmodel.dart';
 import '../../viewmodels/profile_setup_viewmodel.dart';
 import '../../viewmodels/profile_store.dart';
+import '../history/history_screen.dart';
 import 'profile_setup_screen.dart';
 import 'reset_password_screen.dart';
 
@@ -88,8 +89,10 @@ class ProfilePage extends StatelessWidget {
         ),
         const SizedBox(height: 20),
         _ActionList(
-          onHistory: () => ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Run history is coming soon.')),
+          onHistory: () => Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) => HistoryScreen(uid: profile.uid),
+            ),
           ),
           onEdit: () => _openEdit(context, store),
           onReset: () => _openReset(context, email),
