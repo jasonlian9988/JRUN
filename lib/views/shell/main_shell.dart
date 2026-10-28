@@ -9,6 +9,7 @@ import '../../viewmodels/run_viewmodel.dart';
 import '../../widgets/jrun_bottom_nav.dart';
 import '../events/events_screen.dart';
 import '../profile/profile_page.dart';
+import '../rank/rank_screen.dart';
 import '../run/run_screen.dart';
 
 /// Signed-in shell: four tabs plus the centre Run action.
@@ -53,19 +54,15 @@ class _MainShellState extends State<MainShell> {
       body: SafeArea(
         child: IndexedStack(
           index: _index,
-          children: const [
-            _PlaceholderTab(
+          children: [
+            const _PlaceholderTab(
               icon: Icons.dashboard_outlined,
               title: 'Home',
               message: 'Your progress and predictions will appear here.',
             ),
-            EventsScreen(),
-            _PlaceholderTab(
-              icon: Icons.leaderboard_outlined,
-              title: 'Rank',
-              message: 'The weekly leaderboard will appear here.',
-            ),
-            ProfilePage(),
+            const EventsScreen(),
+            RankScreen(isActive: _index == 2, onStartRun: _openRun),
+            const ProfilePage(),
           ],
         ),
       ),
