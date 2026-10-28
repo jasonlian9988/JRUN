@@ -45,15 +45,16 @@ almost no slack. Prefer the smallest change that works.
 - No external ML dataset for prediction (two public race datasets were evaluated and
   rejected: one result per bib, no person ID, same-day events). Use the Riegel
   formula T2 = T1 * (D2/D1)^1.06 as default, optionally fit a per-user exponent by
-  least squares on the user's own runs (clamp roughly 1.00-1.15). Predictions are
+  least squares on the user's own runs (ridge shrinkage toward 1.06, clamp 1.00-1.15; exact thresholds in
+  `docs/STATUS.md` "Prediction spec"). Predictions are
   computed on device and **not stored**. Do not use pace/speed as regression
   features (collinear with distance/duration; target leakage).
 
 ## 4. Stack and commands
 Flutter (Dart 3), Provider (`ChangeNotifier` MVVM), `firebase_core`, `firebase_auth`,
 `cloud_firestore`, `geolocator` + `geolocator_android` (foreground service),
-`flutter_map` + `latlong2`, `url_launcher`, `google_fonts` (Lexend, Plus Jakarta Sans; fetched at
-runtime for now, must be bundled before testing phase because the app is used offline).
+`flutter_map` + `latlong2`, `url_launcher`, `fl_chart`, `google_fonts` (Lexend, Plus Jakarta Sans;
+fetched at runtime for now, must be bundled before testing phase because the app is used offline).
 
 ```
 flutter pub get
@@ -85,9 +86,13 @@ View (widgets) -> ViewModel (ChangeNotifier) -> Repository / Service -> Firestor
 - `services/location_tracking_service.dart`: permission check and the location stream
   (`foreground: true` uses the geolocator foreground service + notification).
 - `viewmodels/`: `AuthViewModel`, `ProfileSetupViewModel`, `ProfileStore`, `RunViewModel`.
-- `views/`: `auth/`, `profile/`, `shell/main_shell.dart` (bottom nav; Home/Events/Rank are
-  placeholders), `run/run_screen.dart`, `run/gps_lab_screen.dart` (debug experiment
-  screen), `history/` (list + detail with map and splits).
+- `views/`: `auth/`, `profile/`, `shell/main_shell.dart` (bottom nav; Home is a
+  placeholder), `run/run_screen.dart`, `run/gps_lab_screen.dart` (debug experiment
+  screen), `history/` (list screen; detail screen is a full-bleed map behind a
+  draggable sheet, same mechanic as Events — see below).
+- `domain/run_detail.dart`: `kmSplits()` turns `splitSeconds` into per-km `KmSplit`
+  rows (pace, partial-km flag), shared by the Splits table and the pace trend chart
+  (`views/history/pace_trend_chart.dart`, `fl_chart`) on the activity detail screen.
 - `widgets/`: shared auth widgets, floating bottom nav, `route_maps.dart` (flutter_map),
   `route_thumbnail.dart` (hand-drawn route preview, no tiles).
 - `theme/`: `AppColors`, `AppText`, `AppTheme`. `utils/`: `format.dart`, `validators.dart`.
@@ -97,17 +102,22 @@ View (widgets) -> ViewModel (ChangeNotifier) -> Repository / Service -> Firestor
   `viewmodels/events_viewmodel.dart` (shared by map and list), `views/events/` (`events_screen` = map
   root, `events_list_screen`, `event_detail_screen`, `event_widgets`), `utils/event_format.dart`,
   `utils/link_opener.dart` (url_launcher, copies the link if it cannot open).
+- Rank: `models/leaderboard_entry.dart`, `domain/leaderboard_rules.dart` (`rankEntries`, `weekInfoFor`,
+  `rankFromCountAhead`, `OwnStanding`), `repositories/leaderboard_repository.dart` (`LeaderboardSource`
+  interface + Firestore implementation), `viewmodels/rank_viewmodel.dart`, `views/rank/rank_screen.dart`,
+  `utils/rank_format.dart`. Loaded when the tab becomes active, pull-to-refresh, min 20 s between automatic reloads.
 - `tool/seed_events/`: Node + firebase-admin script that validates and writes events JSON
   (`--dry-run` first). Its service-account key must never be committed.
 - Tests in `test/`: `geo_utils_test`, `run_session_test`, `format_test`, `event_rules_test`,
-  `event_regions_test`, `running_event_test`.
+  `event_regions_test`, `running_event_test`, `leaderboard_rules_test`, `rank_viewmodel_test`,
+  `run_detail_test`, `sync_text_test`.
 
 ## 6. Firestore (NoSQL; the ERD is a logical model)
 ```
 users/{uid}                          displayName, age?, heightCm?, weightKg?, totalDistanceKm, runCount, createdAt, updatedAt
 users/{uid}/activities/{id}          startedAt, endedAt, durationSeconds (moving), distanceKm, route: [GeoPoint],
                                      weekId ("2026-W43"), splitSeconds: [int] (per full km), maxGapSeconds, createdAt
-leaderboards/{weekId}/entries/{uid}  displayName, totalDistanceKm, updatedAt   (rank is NOT stored; order by totalDistanceKm, limit 50)
+leaderboards/{weekId}/entries/{uid}  displayName, totalDistanceKm, updatedAt   (rank is NOT stored)
 events/{slug}                        name, description, date ("yyyy-MM-dd"), stateCode, city, venue, organiserName, officialUrl,
                                      status, registrationDeadline? ("yyyy-MM-dd"), updatedAt,
                                      categories: [{name, distanceKm (number or null = time-based), registrationUrl}]
@@ -134,6 +144,18 @@ Events rules (implemented in `domain/event_rules.dart`, unit-tested):
 - Map image `assets/images/malaysia_map.png` (1197x513, transparent). Pin and view coordinates in
   `event_regions.dart` are pixels of that image, estimated by eye; replacing the image means redoing them.
 - Past sample events are named with a `[TEST]` prefix.
+Leaderboard rules (implemented in `domain/leaderboard_rules.dart` and `RankViewModel`, unit-tested):
+- Week = ISO week in Malaysia time (`weekIdFor`); header shows "26 Oct - 1 Nov" and "Resets in N days"
+  ("Resets tomorrow" on Sunday), reset = Monday 00:00 Malaysia time.
+- Top list: `orderBy('totalDistanceKm', descending: true).limit(50)` (single-field, no composite index).
+  Entries with a total <= 0 are ignored. Equal totals share a rank ("1, 2, 2, 4"), ties ordered by name then uid.
+- Own place: read `entries/{uid}`. If in the top list, use the list rank. Otherwise
+  rank = (count of entries with a strictly larger total, via Firestore `count()`) + 1. The count query needs
+  the network; offline the pinned card shows the total with "Rank unavailable".
+- States: loading, error (Try again), empty week (card with "Start a run"), list, list + pinned own card
+  (outside top 50), list + "You haven't run this week" card (not designed in Stitch; added on purpose).
+- Not built on purpose: bell icon, JRUN brand row, avatars/photos, friends, past weeks, per-run detail.
+- Display names are visible to every signed-in user (privacy note for the report / usability test consent).
 Rules summary: `signedIn()` = authenticated AND `email_verified`; users and their activities are
 owner-only; leaderboard entries readable by any signed-in user, writable by the owner,
 no delete; events read-only. A single-field index exemption for `activities.route` exists.
@@ -150,7 +172,12 @@ Use `AppColors` / `AppText`; do not hard-code colors. The HTML mock-ups are **re
 several mock-ups contain features that do NOT exist and must not be built (see section 8).
 
 ## 8. Scope decisions
-Removed on purpose: weekly challenges, badges, avatar upload, Google sign-in, phone
+Weekly challenges (server-defined, same task for everyone) are removed: not possible on Spark without Cloud Functions.
+Decided 28 Oct: a **personal weekly distance goal** (optional `users.weeklyGoalKm`, set in Profile, progress on Home) and a
+**daily-run streak** (derived on device from activities, Malaysia dates; shown in the Home statistics) are planned, in that order,
+after prediction and charts. **Badges**: decision gate 9 Nov (only if prediction and charts already work); derived on device,
+not stored. Always call it a "weekly goal", never a "challenge".
+Removed on purpose: avatar upload, Google sign-in, phone
 verification, shop/orders/e-tickets, third-party tracking apps, email change, settings
 page, calories, heart rate, sharing, bookmarks, elevation, "GPS verified", route naming.
 Splits are in scope (km | pace | bar; no elevation column).

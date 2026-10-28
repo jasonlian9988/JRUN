@@ -1,4 +1,4 @@
-# STATUS (as of 2026-10-24)
+# STATUS (as of 2026-10-28)
 
 ## Done
 - Environment, Firebase (Spark, Firestore Standard, asia-southeast1), GitHub (private, SSH).
@@ -12,9 +12,16 @@
 - Detail page: OSM map, distance, duration, avg pace, km splits, GPS-gap warning.
 - Unit tests for geo utils, RunSession (distance, pause, spike, splits, gaps), formatting.
 - A real 1.28 km screen-off run was recorded and shown correctly on a real phone.
+- **Events (Sprint 3)**: map with region pins, state filter sheet, list/detail screens, pin-tap
+  zoom animation with a conditional recentre button (shown only when the view has moved from
+  rest) as a safety net for an `InteractiveViewer` pinch edge case. Verified on device 28 Oct,
+  including the recentre button. 16 events seeded (2 `[TEST]` past ones), `flutter analyze` /
+  `flutter test` clean.
 
 ## Known problems (priority order)
-1. **Screen-off tracking is unreliable on the realme C55.** Same phone, same route:
+1. **Screen-off tracking: student re-tested on 28 Oct and reports no problems** (earlier it was unreliable on the
+   realme C55). Still needed for the report: write down the `maxGapSeconds` values of those runs. History below:
+   **Screen-off tracking was unreliable on the realme C55.** Same phone, same route:
    Run screen run OK (1.28 km); GPS lab run delivered only 2 fixes during ~6 min of
    screen-off (longest gap 142 s). Hypothesis (unverified): Android/realme throttles
    location for the app when the foreground service is not effective or battery
@@ -37,30 +44,73 @@
    Firestore docs from a real run look right.
 
 ## Not built yet (planned)
-- **Events (Sprint 3): code written 26 Oct (v2: map UI from the Stitch designs), not yet compiled or
-  verified on device.** 16 events (2 `[TEST]` past ones) pass the seed script dry-run. To do:
-  `flutter pub add url_launcher`, make sure `assets/images/malaysia_map.png` is in pubspec assets,
-  seed Firestore (no composite index needed), run analyze/test, then check on the phone: pins sit on
-  the right states (adjust `pin` in `event_regions.dart`), Peninsula/Borneo switch, tap pin -> card ->
-  list, empty state, state sheet, 30/90-day chips, detail page, open link, offline.
+- **Activity detail redesign (28 Oct): full-bleed map behind a draggable sheet (same mechanic as
+  Events), flat/card-free stat layout, new pace trend chart (`fl_chart`, now a dependency).**
+  `flutter analyze` 0 errors, `flutter test` all pass (113/113, incl. 6 new `run_detail_test` cases);
+  not yet verified on device. To do: check the sheet peek/full extents on a real screen size, confirm
+  the pace chart renders and the touch tooltip works, confirm the map still fills the screen behind
+  the status bar / gesture nav correctly. Step counting was requested but intentionally NOT built
+  (not in the 21 FR rows, would need a new runtime permission — `permission_handler` already broke
+  the build once, see section 3 — and the student's own Strava reference screenshot doesn't show it
+  either); revisit only if the student decides it's worth the risk this late in the schedule.
 - **Home (Sprint 4):** weekly/monthly distance summary + chart (fl_chart), recent runs, prediction card.
-- **Rank (Sprint 4):** weekly leaderboard from `leaderboards/{weekId}/entries` (top 50, rank computed on read).
-- **Prediction (Sprint 4-5):** Riegel default, optional per-user fit; show only when enough runs.
+- **Rank (Sprint 4): code compiles clean (`flutter analyze` 0 errors) and unit tests pass (104/104,
+  28 Oct); not yet verified on device.** Tab is wired in `main_shell.dart`. To do: create a SECOND
+  verified account and run with both to see two rows; check that the Firestore rules allow `list`
+  (not only `get`) on `leaderboards/{week}/entries`; test the outside-top-50 pinned card (temporarily
+  lower `leaderboardLimit` to 1, then revert); test the empty-week state.
+- **Prediction (Sprint 4-5):** Riegel default, optional per-user fit; shown on Home; thresholds: see "Prediction spec" below.
 - Logout warning when unsynced runs exist; offline behaviour tests; font bundling; test plan.
 
-## Schedule
+## Requirements coverage (report Table 3.1, 21 rows) - check before every demo
+| Module | Status 28 Oct |
+|---|---|
+| User Management (4) | Done (register, login, reset password, edit age/height/weight) |
+| Running Tracking (5) | Done. Needs test evidence for offline save -> sync |
+| AI Performance Prediction (3) | NOT built. **Text does not match the plan**: report says Linear Regression and >= 5 runs; plan is Riegel general estimate (>= 1 valid run of 2 km) + personal log-log regression with shrinkage (>= 5 valid runs, see "Prediction spec"). Rewrite these 3 rows + ML chapter, tell the supervisor on 13 Nov |
+| Progress Visualization (3) | History + details done. Statistics and weekly/monthly charts of distance, pace, frequency NOT built (Home is a placeholder) |
+| Event Discovery (4) | Done (date filter = 30/90-day ranges). Map zoom/recentre verified on device 28 Oct |
+| Leaderboard (2) | Code compiles clean, unit tests pass (104/104); needs 2nd account for device verification |
+NFR evidence still to collect: 2 s response, prediction < 3 s, "minimize data loss" (logout with unsynced runs, killed process).
+Marking rubric (Working system, 50 marks, 5 criteria scored 1-10): Completeness & Appropriateness; Accuracy; UX Design;
+Programming Logic & Validation (errors handled well); Programming Complexity / Use of New Knowledge.
+Deadlines (FYP office): 13 Nov test plan/cases + **System Preview with supervisor**; 20 Nov **Final System Testing with
+supervisor and moderator**; 27 Nov make-good (do not plan on it); 4 Dec draft report; 11 Dec final report.
+
+## Prediction spec (single source of truth, decided 28 Oct; supersedes any other threshold in this repo)
+Only 5 km and 10 km. Computed on the device, never stored. Pure functions in `domain/`.
+- **Valid run**: `distanceKm >= 1.0`, `durationSeconds > 0`, pace between 150 and 720 s/km (2:30 - 12:00 per km).
+  The three numbers are named constants.
+- **Fewer than 5 valid runs**: show a **General estimate** (Riegel T2 = T1 * (D2/D1)^1.06) if at least one valid run is
+  >= 2 km. Anchor T1/D1 = the valid run >= 2 km with the best (lowest) pace. No run >= 2 km: say "not enough data".
+- **5 or more valid runs**: show a **Personal estimate**: ln T = a + b ln D, fitted by ridge least squares with the slope
+  shrunk toward 1.06: b = (Sxy + L*1.06) / (Sxx + L), a = mean(y) - b*mean(x) (x, y centred; Sxx, Sxy from the runs).
+  L is a named constant (start 0.5, tune with leave-one-out on the student's own runs). The final b is clamped to
+  [1.00, 1.15]. **There is no "longest >= 1.5x shortest" rule**: the shrinkage already pulls b to 1.06 when the distances
+  are too similar.
+- Tests assert properties, not magic numbers: no spread -> b is 1.06; large spread -> b close to the plain slope;
+  identical runs give a Riegel-consistent value; clamp works; < 5 valid runs falls back; invalid runs are ignored.
+  Plus one hand-calculated example.
+- Report wording: "simple linear regression on log-transformed distance and time, with shrinkage towards the Riegel
+  exponent". FR rows 742-744: keep "at least five valid runs" for the personalised estimate, add the Riegel general estimate.
+
+## Schedule (revised 28 Oct)
 | Dates | Plan |
 |---|---|
-| to 26 Oct | Run flow saved and visible in history (essentially done); resolve screen-off reliability |
-| 27 Oct - 2 Nov | Events; history polish; offline/pending indicators; weekly real runs |
-| 3 - 9 Nov | Home charts, leaderboard, prediction logic |
-| 10 - 13 Nov | Prediction UI, font bundling, test plan, **feature freeze 13 Nov** |
-| 16 - 20 Nov | Testing (20 Nov final system testing), 5-8 person usability test |
-| 21 - 29 Nov | Bug fixes, report chapters (implementation, testing), update class diagram + ERD |
-| 30 Nov - 4 Dec | Draft report (4 Dec) |
-| 7 - 11 Dec | Final report (11 Dec) |
-Cut order if behind: events map -> dropdown; leaderboard minimal; Home charts -> numbers only;
-prediction -> Riegel only. **Never cut**: GPS tracking, offline sync, development log.
+| 28 - 29 Oct | Verify Rank on phone with a 2nd account; logout warning for unsynced runs; try a RELEASE apk on the phone |
+| 30 Oct - 1 Nov | Home statistics numbers (this week km, runs, daily streak); prediction pure functions + unit tests (Riegel + log-log fit with shrinkage toward 1.06, spec in "Prediction spec") |
+| 2 - 5 Nov | Weekly/monthly chart (one widget: Week/Month x Distance/Pace/Runs) |
+| 6 - 9 Nov | Prediction card on Home with explanation panel; font bundling; fix FR/ML text in report; then weekly goal (Profile field + Home progress). **9 Nov gate: badges only if prediction and charts work** |
+| 10 - 12 Nov | Test plan + test cases (traceability to FR), demo accounts and seeded data, demo script |
+| 13 Nov (Fri) | **System Preview** + test plan due. Feature freeze |
+| 14 - 15 Nov (weekend) | Usability test with 5-8 people (release apk) |
+| 16 - 19 Nov | Bug fixes only; run the test cases and record results |
+| 20 Nov (Fri) | **Final System Testing** |
+| 21 Nov - 4 Dec | Report (implementation, testing, usability), ERD/class diagram; draft 4 Dec |
+| 5 - 11 Dec | Final report 11 Dec |
+Cut triggers: chart not started by 5 Nov -> one metric chart + numbers for the rest (and edit the FR row);
+prediction personal fit is cut LAST (it carries the "complex algorithm" criterion), Home charts first.
+**Never cut**: GPS tracking, offline sync, development log.
 
 ## Documents that lag behind the code (tell the student when you touch them)
 - Class diagram and ERD in the report do not match the code yet: `RunningActivity` now has
