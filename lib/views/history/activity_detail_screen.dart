@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:latlong2/latlong.dart';
+import '../../domain/run_detail.dart';
 import '../../models/running_activity.dart';
 import '../../repositories/activity_repository.dart';
 import '../../theme/app_colors.dart';
@@ -7,10 +8,15 @@ import '../../theme/app_text.dart';
 import '../../utils/format.dart';
 import '../../widgets/auth_widgets.dart';
 import '../../widgets/route_maps.dart';
+import 'pace_trend_chart.dart';
 
-/// One saved run: route map, distance, time, pace and km splits.
-/// [activity] is shown immediately; the document is then watched so the
-/// "Waiting to sync" label turns into "Synced" when the server confirms.
+const _sheetPeek = 0.40;
+const _sheetFull = 0.92;
+
+/// One saved run: a full-bleed route map behind a draggable sheet that
+/// peeks at the headline numbers and, dragged up, covers the map with the
+/// pace trend chart and the km splits. [activity] is shown immediately; the
+/// document is then watched so "Waiting to sync" turns into "Synced".
 class ActivityDetailScreen extends StatefulWidget {
   const ActivityDetailScreen({
     super.key,
@@ -29,6 +35,7 @@ class ActivityDetailScreen extends StatefulWidget {
 
 class _ActivityDetailScreenState extends State<ActivityDetailScreen> {
   late final Stream<RunningActivity?> _stream;
+  final _sheet = DraggableScrollableController();
 
   @override
   void initState() {
@@ -37,12 +44,11 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> {
     _stream = repo.watchActivity(widget.uid, widget.activity.id);
   }
 
-  BoxDecoration _card() => BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: AppColors.amberBorder),
-        boxShadow: AppShadows.card,
-      );
+  @override
+  void dispose() {
+    _sheet.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -53,13 +59,20 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> {
         final a = snap.data ?? widget.activity;
         final route =
             a.route.map((g) => LatLng(g.latitude, g.longitude)).toList();
+        final splits = kmSplits(
+          splitSeconds: a.splitSeconds,
+          distanceKm: a.distanceKm,
+          durationSeconds: a.durationSeconds,
+        );
 
         return Scaffold(
-          body: SafeArea(
-            child: Column(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+          body: Stack(
+            children: [
+              Positioned.fill(child: StaticRouteMap(route: route)),
+              SafeArea(
+                bottom: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
                   child: Row(
                     children: [
                       CircleIconButton(
@@ -67,106 +80,214 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> {
                         tooltip: 'Back',
                         onPressed: () => Navigator.of(context).pop(),
                       ),
-                      Expanded(
-                        child: Column(
-                          children: [
-                            Text(
-                              formatHeaderDate(a.startedAt).toUpperCase(),
-                              style: AppText.labelCaption,
-                            ),
-                            Text(activityTitle(a.startedAt),
-                                style: AppText.headlineSm
-                                    .copyWith(fontWeight: FontWeight.w700)),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 44, height: 44),
+                      const Spacer(),
+                      _SyncChip(pending: a.isPending),
                     ],
                   ),
                 ),
-                Expanded(
-                  child: ListView(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-                    children: [
-                      Container(
-                        height: 288,
-                        decoration: _card(),
-                        clipBehavior: Clip.antiAlias,
-                        child: Stack(
-                          children: [
-                            Positioned.fill(child: StaticRouteMap(route: route)),
-                            Positioned(
-                              top: 12,
-                              left: 12,
-                              child: _SyncChip(pending: a.isPending),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      Container(
-                        padding: const EdgeInsets.all(20),
-                        decoration: _card(),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text('TOTAL DISTANCE', style: AppText.labelUnit),
-                            const SizedBox(height: 2),
-                            Row(
-                              crossAxisAlignment: CrossAxisAlignment.baseline,
-                              textBaseline: TextBaseline.alphabetic,
-                              children: [
-                                Text(formatDistanceKm(a.distanceKm),
-                                    style: AppText.telemetry),
-                                const SizedBox(width: 6),
-                                Text('km',
-                                    style: AppText.headlineSm
-                                        .copyWith(color: AppColors.muted)),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: _MetricCard(
-                              decoration: _card(),
-                              icon: Icons.schedule,
-                              label: 'DURATION',
-                              value: formatDuration(a.durationSeconds),
-                              unit: '',
-                              caption: 'Moving time',
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: _MetricCard(
-                              decoration: _card(),
-                              icon: Icons.speed,
-                              label: 'AVG PACE',
-                              value: formatPace(a.averagePaceSecPerKm),
-                              unit: '/km',
-                              caption: 'Per kilometre',
-                            ),
-                          ),
-                        ],
-                      ),
-                      if (a.maxGapSeconds >= 30) ...[
-                        const SizedBox(height: 12),
-                        _GapWarning(seconds: a.maxGapSeconds),
-                      ],
-                      const SizedBox(height: 12),
-                      _SplitsCard(activity: a, decoration: _card()),
-                    ],
-                  ),
-                ),
-              ],
-            ),
+              ),
+              _DetailSheet(activity: a, splits: splits, sheet: _sheet),
+            ],
           ),
         );
       },
+    );
+  }
+}
+
+/// Floats over the full-bleed map from the bottom, matching the Events
+/// screen's draggable sheet mechanics: peeks at the headline numbers, drags
+/// up to cover the map with the rest of the detail.
+class _DetailSheet extends StatelessWidget {
+  const _DetailSheet({
+    required this.activity,
+    required this.splits,
+    required this.sheet,
+  });
+
+  final RunningActivity activity;
+  final List<KmSplit> splits;
+  final DraggableScrollableController sheet;
+
+  @override
+  Widget build(BuildContext context) {
+    return DraggableScrollableSheet(
+      controller: sheet,
+      initialChildSize: _sheetPeek,
+      minChildSize: _sheetPeek,
+      maxChildSize: _sheetFull,
+      snap: true,
+      builder: (context, scrollController) {
+        return DecoratedBox(
+          decoration: const BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+            boxShadow: AppShadows.dock,
+          ),
+          child: _SheetContent(
+            activity: activity,
+            splits: splits,
+            scrollController: scrollController,
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// Flat, card-free body: section headings, typography and dividers carry
+/// the hierarchy instead of nested bordered boxes.
+class _SheetContent extends StatelessWidget {
+  const _SheetContent({
+    required this.activity,
+    required this.splits,
+    required this.scrollController,
+  });
+
+  final RunningActivity activity;
+  final List<KmSplit> splits;
+  final ScrollController scrollController;
+
+  @override
+  Widget build(BuildContext context) {
+    final a = activity;
+    final bottomPad = 24 + MediaQuery.paddingOf(context).bottom;
+    final fastest = splits.isEmpty
+        ? null
+        : splits.reduce((p, r) => r.paceSecPerKm < p.paceSecPerKm ? r : p);
+
+    return ListView(
+      controller: scrollController,
+      padding: EdgeInsets.fromLTRB(20, 10, 20, bottomPad),
+      children: [
+        Center(child: _dragHandle()),
+        const SizedBox(height: 14),
+        Text(formatHeaderDate(a.startedAt).toUpperCase(),
+            style: AppText.labelCaption),
+        const SizedBox(height: 2),
+        Text(activityTitle(a.startedAt), style: AppText.headlineLg),
+        const SizedBox(height: 18),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.baseline,
+          textBaseline: TextBaseline.alphabetic,
+          children: [
+            Text(formatDistanceKm(a.distanceKm), style: AppText.telemetry),
+            const SizedBox(width: 8),
+            Text('km',
+                style: AppText.headlineSm.copyWith(color: AppColors.muted)),
+          ],
+        ),
+        const SizedBox(height: 20),
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: _Stat(
+                  label: 'DURATION',
+                  value: formatDuration(a.durationSeconds),
+                  unit: '',
+                  caption: 'Moving time',
+                ),
+              ),
+              Container(width: 1, color: AppColors.statDivider),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.only(left: 18),
+                  child: _Stat(
+                    label: 'AVG PACE',
+                    value: formatPace(a.averagePaceSecPerKm),
+                    unit: '/km',
+                    caption: 'Per kilometre',
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        if (fastest != null) ...[
+          const SizedBox(height: 20),
+          _Stat(
+            label: 'FASTEST SPLIT',
+            value: formatSplitPace(fastest.paceSecPerKm.round()),
+            unit: '/km',
+            caption: fastest.partial
+                ? 'Km ${fastest.index} (partial)'
+                : 'Km ${fastest.index}',
+          ),
+        ],
+        if (a.maxGapSeconds >= 30) ...[
+          const SizedBox(height: 20),
+          _GapWarning(seconds: a.maxGapSeconds),
+        ],
+        if (splits.length >= 2) ...[
+          const SizedBox(height: 28),
+          const Divider(height: 1, color: AppColors.hairline),
+          const SizedBox(height: 20),
+          Text('Pace Analysis',
+              style: AppText.headlineSm.copyWith(fontWeight: FontWeight.w700)),
+          const SizedBox(height: 14),
+          PaceTrendChart(rows: splits),
+        ],
+        if (splits.isNotEmpty) ...[
+          const SizedBox(height: 28),
+          const Divider(height: 1, color: AppColors.hairline),
+          const SizedBox(height: 20),
+          _SplitsSection(rows: splits),
+        ],
+      ],
+    );
+  }
+
+  Widget _dragHandle() => Container(
+        width: 40,
+        height: 4,
+        decoration: BoxDecoration(
+          color: AppColors.outlineVariant,
+          borderRadius: BorderRadius.circular(999),
+        ),
+      );
+}
+
+class _Stat extends StatelessWidget {
+  const _Stat({
+    required this.label,
+    required this.value,
+    required this.unit,
+    required this.caption,
+  });
+
+  final String label;
+  final String value;
+  final String unit;
+  final String caption;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label, style: AppText.labelUnit),
+        const SizedBox(height: 8),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.baseline,
+          textBaseline: TextBaseline.alphabetic,
+          children: [
+            Flexible(
+              child: Text(value,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppText.telemetrySm),
+            ),
+            if (unit.isNotEmpty) ...[
+              const SizedBox(width: 4),
+              Text(unit, style: AppText.bodySm),
+            ],
+          ],
+        ),
+        const SizedBox(height: 2),
+        Text(caption, style: AppText.labelCaption),
+      ],
     );
   }
 }
@@ -206,65 +327,9 @@ class _SyncChip extends StatelessWidget {
   }
 }
 
-class _MetricCard extends StatelessWidget {
-  const _MetricCard({
-    required this.decoration,
-    required this.icon,
-    required this.label,
-    required this.value,
-    required this.unit,
-    required this.caption,
-  });
-
-  final BoxDecoration decoration;
-  final IconData icon;
-  final String label;
-  final String value;
-  final String unit;
-  final String caption;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(16),
-      decoration: decoration,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(label, style: AppText.labelUnit),
-              Icon(icon, size: 18, color: AppColors.primary),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.baseline,
-            textBaseline: TextBaseline.alphabetic,
-            children: [
-              Flexible(
-                child: Text(value,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppText.telemetrySm),
-              ),
-              if (unit.isNotEmpty) ...[
-                const SizedBox(width: 4),
-                Text(unit, style: AppText.bodySm),
-              ],
-            ],
-          ),
-          const SizedBox(height: 2),
-          Text(caption, style: AppText.labelCaption),
-        ],
-      ),
-    );
-  }
-}
-
-/// Shown when GPS updates stopped for a long time during the run.
+/// Shown when GPS updates stopped for a long time during the run. Kept as a
+/// flat coral banner (the one deliberate exception to "no cards" — a
+/// warning needs to stand out from the surrounding flat content).
 class _GapWarning extends StatelessWidget {
   const _GapWarning({required this.seconds});
   final int seconds;
@@ -298,110 +363,77 @@ class _GapWarning extends StatelessWidget {
   }
 }
 
-class _SplitRow {
-  const _SplitRow(this.label, this.paceSec, {this.partial = false});
-  final String label;
-  final double paceSec;
-  final bool partial;
-}
-
 /// Pace for every kilometre. Longer bar = faster. The last row is a partial
 /// kilometre when at least 100 m are left over.
-class _SplitsCard extends StatelessWidget {
-  const _SplitsCard({required this.activity, required this.decoration});
+class _SplitsSection extends StatelessWidget {
+  const _SplitsSection({required this.rows});
 
-  final RunningActivity activity;
-  final BoxDecoration decoration;
-
-  List<_SplitRow> _rows() {
-    final a = activity;
-    final rows = <_SplitRow>[];
-    for (var i = 0; i < a.splitSeconds.length; i++) {
-      if (a.splitSeconds[i] > 0) {
-        rows.add(_SplitRow('${i + 1}', a.splitSeconds[i].toDouble()));
-      }
-    }
-    final partialKm = a.distanceKm - a.splitSeconds.length;
-    final usedSec = a.splitSeconds.fold<int>(0, (sum, e) => sum + e);
-    final restSec = a.durationSeconds - usedSec;
-    if (partialKm >= 0.10 && restSec > 0) {
-      rows.add(_SplitRow(
-        partialKm.toStringAsFixed(2),
-        restSec / partialKm,
-        partial: true,
-      ));
-    }
-    return rows;
-  }
+  final List<KmSplit> rows;
 
   @override
   Widget build(BuildContext context) {
-    final rows = _rows();
-    if (rows.isEmpty) return const SizedBox.shrink();
+    final fastest =
+        rows.map((r) => r.paceSecPerKm).reduce((a, b) => a < b ? a : b);
 
-    final fastest = rows.map((r) => r.paceSec).reduce((a, b) => a < b ? a : b);
-
-    return Container(
-      padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
-      decoration: decoration,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text('Splits',
-              style: AppText.headlineSm.copyWith(fontWeight: FontWeight.w700)),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              SizedBox(width: 48, child: Text('KM', style: AppText.labelUnit)),
-              SizedBox(width: 56, child: Text('PACE', style: AppText.labelUnit)),
-            ],
-          ),
-          const Divider(height: 16, thickness: 1, color: AppColors.dividerSoft),
-          for (final r in rows)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 5),
-              child: Row(
-                children: [
-                  SizedBox(
-                    width: 48,
-                    child: Text(r.label,
-                        style:
-                            AppText.bodyMd.copyWith(fontWeight: FontWeight.w600)),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('Splits',
+            style: AppText.headlineSm.copyWith(fontWeight: FontWeight.w700)),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            SizedBox(width: 48, child: Text('KM', style: AppText.labelUnit)),
+            SizedBox(width: 56, child: Text('PACE', style: AppText.labelUnit)),
+          ],
+        ),
+        const Divider(height: 16, thickness: 1, color: AppColors.dividerSoft),
+        for (final r in rows)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 5),
+            child: Row(
+              children: [
+                SizedBox(
+                  width: 48,
+                  child: Text(
+                    r.partial ? r.km.toStringAsFixed(2) : '${r.index}',
+                    style:
+                        AppText.bodyMd.copyWith(fontWeight: FontWeight.w600),
                   ),
-                  SizedBox(
-                    width: 56,
-                    child: Text(formatSplitPace(r.paceSec.round()),
-                        style:
-                            AppText.bodyMd.copyWith(fontWeight: FontWeight.w600)),
-                  ),
-                  Expanded(
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: FractionallySizedBox(
-                        widthFactor:
-                            (fastest / r.paceSec).clamp(0.3, 1.0).toDouble(),
-                        child: Container(
-                          height: 14,
-                          decoration: BoxDecoration(
-                            color: (rows.length > 1 && r.paceSec == fastest)
-                                ? AppColors.primaryDark
-                                : AppColors.primary,
-                            borderRadius: BorderRadius.circular(7),
-                          ),
+                ),
+                SizedBox(
+                  width: 56,
+                  child: Text(formatSplitPace(r.paceSecPerKm.round()),
+                      style:
+                          AppText.bodyMd.copyWith(fontWeight: FontWeight.w600)),
+                ),
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: FractionallySizedBox(
+                      widthFactor:
+                          (fastest / r.paceSecPerKm).clamp(0.3, 1.0).toDouble(),
+                      child: Container(
+                        height: 14,
+                        decoration: BoxDecoration(
+                          color: (rows.length > 1 && r.paceSecPerKm == fastest)
+                              ? AppColors.primaryDark
+                              : AppColors.primary,
+                          borderRadius: BorderRadius.circular(7),
                         ),
                       ),
                     ),
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
-          if (rows.any((r) => r.partial)) ...[
-            const SizedBox(height: 6),
-            Text('The last row is a partial kilometre.',
-                style: AppText.labelCaption),
-          ],
+          ),
+        if (rows.any((r) => r.partial)) ...[
+          const SizedBox(height: 6),
+          Text('The last row is a partial kilometre.',
+              style: AppText.labelCaption),
         ],
-      ),
+      ],
     );
   }
 }
