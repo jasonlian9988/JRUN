@@ -52,7 +52,7 @@ almost no slack. Prefer the smallest change that works.
 ## 4. Stack and commands
 Flutter (Dart 3), Provider (`ChangeNotifier` MVVM), `firebase_core`, `firebase_auth`,
 `cloud_firestore`, `geolocator` + `geolocator_android` (foreground service),
-`flutter_map` + `latlong2`, `google_fonts` (Lexend, Plus Jakarta Sans; fetched at
+`flutter_map` + `latlong2`, `url_launcher`, `google_fonts` (Lexend, Plus Jakarta Sans; fetched at
 runtime for now, must be bundled before testing phase because the app is used offline).
 
 ```
@@ -91,7 +91,16 @@ View (widgets) -> ViewModel (ChangeNotifier) -> Repository / Service -> Firestor
 - `widgets/`: shared auth widgets, floating bottom nav, `route_maps.dart` (flutter_map),
   `route_thumbnail.dart` (hand-drawn route preview, no tiles).
 - `theme/`: `AppColors`, `AppText`, `AppTheme`. `utils/`: `format.dart`, `validators.dart`.
-- Tests in `test/`: `geo_utils_test`, `run_session_test`, `format_test`.
+- Events: `domain/malaysia_states.dart` (16 state codes), `domain/event_rules.dart`,
+  `domain/event_regions.dart` (map regions, pin positions, `fitMapView`),
+  `models/running_event.dart`, `repositories/event_repository.dart`,
+  `viewmodels/events_viewmodel.dart` (shared by map and list), `views/events/` (`events_screen` = map
+  root, `events_list_screen`, `event_detail_screen`, `event_widgets`), `utils/event_format.dart`,
+  `utils/link_opener.dart` (url_launcher, copies the link if it cannot open).
+- `tool/seed_events/`: Node + firebase-admin script that validates and writes events JSON
+  (`--dry-run` first). Its service-account key must never be committed.
+- Tests in `test/`: `geo_utils_test`, `run_session_test`, `format_test`, `event_rules_test`,
+  `event_regions_test`, `running_event_test`.
 
 ## 6. Firestore (NoSQL; the ERD is a logical model)
 ```
@@ -99,20 +108,32 @@ users/{uid}                          displayName, age?, heightCm?, weightKg?, to
 users/{uid}/activities/{id}          startedAt, endedAt, durationSeconds (moving), distanceKm, route: [GeoPoint],
                                      weekId ("2026-W43"), splitSeconds: [int] (per full km), maxGapSeconds, createdAt
 leaderboards/{weekId}/entries/{uid}  displayName, totalDistanceKm, updatedAt   (rank is NOT stored; order by totalDistanceKm, limit 50)
-events/{id}                          name, description, date, stateCode, city, venue, organiserName, officialUrl, status,
-                                     updatedAt, categories: [{name, distanceKm, registrationUrl}]   (admin-entered in console)
+events/{slug}                        name, description, date ("yyyy-MM-dd"), stateCode, city, venue, organiserName, officialUrl,
+                                     status, registrationDeadline? ("yyyy-MM-dd"), updatedAt,
+                                     categories: [{name, distanceKm (number or null = time-based), registrationUrl}]
+                                     (seeded from JSON by tool/seed_events, never written by the app)
 ```
-
-### events.status
-Stored as a lowercase string: `open` (default), `closed` (registration closed or sold
-out, event still ahead), `cancelled`. `upcoming` and `past` are NOT stored; they are
-derived from `date`. List query: stateCode == X and date >= start of today in Malaysia
-time (UTC+8), ordered by date. Missing or unknown status counts as `open`. UI: open =
-normal; closed = shown with a "Registration closed" badge and no register link;
-cancelled = filtered out client-side. Test-only events are named "[TEST] ..." and must be
-deleted before the final demo. Never invent real events; every real event needs an
-officialUrl and a source note in docs.
-
+Events rules (implemented in `domain/event_rules.dart`, unit-tested):
+- Dates are **date-only strings** in Malaysia time, not Timestamps. ISO strings sort in time
+  order, so `where('date', >= todayKey).orderBy('date')` works. Today = `malaysiaDateKey(now)`.
+- `status` is a manual override only: `open` (default, no override), `closed`, `cancelled`.
+  `upcoming`/`past` are never stored; they come from `date`.
+- Shown registration state: cancelled > closed > (today > registrationDeadline ? closed : open).
+  The deadline day itself is still open. No deadline = trust `status`.
+- List: date >= today, cancelled removed on the device, optional 30/90-day window on the
+  device, sorted by date then name. Closed events stay visible with a "Registration closed"
+  badge and no register link (official website link only).
+- One query loads every upcoming event (`date >= today`, ordered by date, limit 200). The region
+  filter, the 30/90-day window and the per-region counts are computed on the device, so **no composite
+  index is needed** (single-field `date` only). Revisit if events ever reach the thousands.
+- UI follows the Stitch mock-ups: map of Malaysia with one pin per region (`domain/event_regions.dart`;
+  12 regions, e.g. "Selangor & KL" = SGR+KUL+PJY, "Sabah & Labuan"), bottom card with the next event,
+  list screen with empty state ("Clear Filters", "Browse Other States"), detail screen.
+  Not built on purpose (no data / out of scope): search, category chips (Trail etc.), price,
+  capacity, start time, bookmarks, event photos, "Selling Fast"/"Early Bird" tags, zoom buttons.
+- Map image `assets/images/malaysia_map.png` (1197x513, transparent). Pin and view coordinates in
+  `event_regions.dart` are pixels of that image, estimated by eye; replacing the image means redoing them.
+- Past sample events are named with a `[TEST]` prefix.
 Rules summary: `signedIn()` = authenticated AND `email_verified`; users and their activities are
 owner-only; leaderboard entries readable by any signed-in user, writable by the owner,
 no delete; events read-only. A single-field index exemption for `activities.route` exists.

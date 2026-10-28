@@ -1,0 +1,11 @@
+{
+  "name": "jrun-seed-events",
+  "private": true,
+  "description": "One-off script that writes events.json into Firestore",
+  "scripts": {
+    "check": "node seed_events.js events.json --dry-run"
+  },
+  "dependencies": {
+    "firebase-admin": "^13.0.0"
+  }
+}

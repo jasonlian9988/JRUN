@@ -32,12 +32,17 @@
 5. Fonts are fetched at runtime; bundle them before the testing phase.
 6. Logging out with unsynced offline activities loses them (rules reject unauthenticated writes).
 7. App process killed by Android during a run = run lost (no crash recovery). Document as limitation.
-8. Unconfirmed by the student: result of `flutter test` for the latest packages, whether
-   `AppConfig.userAgentPackageName` is set, whether the Firestore docs from a real run look right.
+8. Confirmed 26 Oct: `flutter analyze` and `flutter test` pass for the splits package and
+   `AppConfig.userAgentPackageName` is set to the real applicationId. Still unconfirmed: whether the
+   Firestore docs from a real run look right.
 
 ## Not built yet (planned)
-- **Events (Sprint 3):** list from `events`, state dropdown, date filter, open official URL. Needs ~15
-  hand-entered events and a composite index (`stateCode` + `date`).
+- **Events (Sprint 3): code written 26 Oct (v2: map UI from the Stitch designs), not yet compiled or
+  verified on device.** 16 events (2 `[TEST]` past ones) pass the seed script dry-run. To do:
+  `flutter pub add url_launcher`, make sure `assets/images/malaysia_map.png` is in pubspec assets,
+  seed Firestore (no composite index needed), run analyze/test, then check on the phone: pins sit on
+  the right states (adjust `pin` in `event_regions.dart`), Peninsula/Borneo switch, tap pin -> card ->
+  list, empty state, state sheet, 30/90-day chips, detail page, open link, offline.
 - **Home (Sprint 4):** weekly/monthly distance summary + chart (fl_chart), recent runs, prediction card.
 - **Rank (Sprint 4):** weekly leaderboard from `leaderboards/{weekId}/entries` (top 50, rank computed on read).
 - **Prediction (Sprint 4-5):** Riegel default, optional per-user fit; show only when enough runs.

@@ -7,6 +7,7 @@ import '../../theme/app_text.dart';
 import '../../viewmodels/profile_store.dart';
 import '../../viewmodels/run_viewmodel.dart';
 import '../../widgets/jrun_bottom_nav.dart';
+import '../events/events_screen.dart';
 import '../profile/profile_page.dart';
 import '../run/run_screen.dart';
 
@@ -58,11 +59,7 @@ class _MainShellState extends State<MainShell> {
               title: 'Home',
               message: 'Your progress and predictions will appear here.',
             ),
-            _PlaceholderTab(
-              icon: Icons.calendar_today_outlined,
-              title: 'Events',
-              message: 'Running events by state will appear here.',
-            ),
+            EventsScreen(),
             _PlaceholderTab(
               icon: Icons.leaderboard_outlined,
               title: 'Rank',

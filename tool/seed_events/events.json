@@ -1,0 +1,517 @@
+[
+  {
+    "name": "Penang Bridge International Marathon (PBIM)",
+    "imageUrl": "https://penangmarathon.gov.my/wp-content/uploads/2026/03/pbim-2026-main-banner-scaled.jpg",
+    "description": "One of Southeast Asia's most iconic long-distance races, taking runners across the historic Penang Bridge with scenic coastal sunrises.",
+    "date": "2026-12-13",
+    "stateCode": "PNG",
+    "city": "Batu Kawan",
+    "venue": "Aspen Vision City Central Park",
+"registrationDeadline": "2026-08-31",
+    "organiserName": "Penang State Tourism Development, Arts, Culture & Heritage Office (PETACH)",
+    "officialUrl": "https://penangmarathon.gov.my",
+    "status": "closed",
+    "categories": [
+      {
+        "name": "Full Marathon",
+        "distanceKm": 42.195,
+        "registrationUrl": "https://penangmarathon.gov.my"
+      },
+      {
+        "name": "Half Marathon",
+        "distanceKm": 21.0975,
+        "registrationUrl": "https://penangmarathon.gov.my"
+      },
+      {
+        "name": "10KM Run",
+        "distanceKm": 10.0,
+        "registrationUrl": "https://penangmarathon.gov.my"
+      }
+    ]
+  },
+  {
+    "name": "[TEST] Putrajaya Night Race 2026",
+    "imageUrl": "https://register.racexasia.com/my/files/upload/2026/1440x600-1773717397.jpg",
+    "description": "A premier nighttime road marathon leading participants across Putrajaya's illuminated suspension bridges and grand administrative architecture.",
+    "date": "2026-06-06",
+    "stateCode": "PJY",
+    "city": "Putrajaya",
+    "venue": "Dataran Wawasan, Persiaran Perdana, Presint 2, Putrajaya, Malaysia",
+"registrationDeadline": "2026-05-20",
+    "organiserName": "EQUIP EVENTS SDN BHD",
+    "officialUrl": "https://www.racexasia.com/event/putrajaya-night-race-2026-pjnr26#",
+    "status": "closed",
+    "categories": [
+      {
+        "name": "Half Marathon",
+        "distanceKm": 21.0975,
+        "registrationUrl": "https://www.racexasia.com/event/putrajaya-night-race-2026-pjnr26#"
+      },
+      {
+        "name": "10KM Night Run",
+        "distanceKm": 10.0,
+        "registrationUrl": "https://www.racexasia.com/event/putrajaya-night-race-2026-pjnr26#"
+      },
+      {
+        "name": "5KM Fun Run",
+        "distanceKm": 5.0,
+        "registrationUrl": "https://www.racexasia.com/event/putrajaya-night-race-2026-pjnr26#"
+      }
+    ]
+  },
+  {
+    "name": "[TEST] Cyberjaya Forest Marathon",
+    "imageUrl": "https://cdn-heyjom-v5-production.heyjom.com/event_banner/01kghvg5rnqpxf0a7df8p1d37c/url/1619a2be-d11d-48e7-982a-b2603c686992.jfif",
+    "description": "A nature-themed marathon designed around green corridors and urban forests in Cyberjaya, which was ultimately cancelled by the organizers.",
+    "date": "2026-09-20",
+    "stateCode": "SGR",
+    "city": "Cyberjaya",
+    "venue": "Cyberjaya Lake Gardens",
+"registrationDeadline": "2026-09-19",
+    "organiserName": "Forest Runners Community",
+    "officialUrl": "https://www.heyjom.com/event/cyberjaya-forest-half-marathon-2026",
+    "status": "cancelled",
+    "categories": [
+      {
+        "name": "Half Marathon",
+        "distanceKm": 21.0975,
+        "registrationUrl": "https://www.heyjom.com/event/cyberjaya-forest-half-marathon-2026"
+      },
+      {
+        "name": "12KM Run",
+        "distanceKm": 12.0,
+        "registrationUrl": "https://www.heyjom.com/event/cyberjaya-forest-half-marathon-2026"
+      },
+	{
+        "name": "5KM Run",
+        "distanceKm": 5.0,
+        "registrationUrl": "https://www.heyjom.com/event/cyberjaya-forest-half-marathon-2026"
+      },
+	{
+        "name": "3KM Run",
+        "distanceKm": 3.0,
+        "registrationUrl": "https://www.heyjom.com/event/cyberjaya-forest-half-marathon-2026"
+      }
+    ]
+  },
+  {
+    "name": "Subang Jaya Half Marathon",
+    "imageUrl": "https://register.racexasia.com/my/files/upload/2026/1440x600-1789367443.jpg",
+    "description": "A vibrant township half marathon taking runners through the urban streets, lively commercial hubs, and green parks of Subang Jaya.",
+    "date": "2027-01-31",
+    "stateCode": "SGR",
+    "city": "Subang Jaya",
+    "venue": "Subang Ria Recreational Park",
+"registrationDeadline": "2026-12-31",
+    "organiserName": "Subang Jaya City Council (MBSJ)",
+    "officialUrl": "https://www.racexasia.com/event/subang-jaya-half-marathon-2027-sjhm27",
+    "status": "open",
+    "categories": [
+      {
+        "name": "Half Marathon",
+        "distanceKm": 21.0975,
+        "registrationUrl": "https://www.racexasia.com/event/subang-jaya-half-marathon-2027-sjhm27"
+      },
+      {
+        "name": "10KM Competitive Run",
+        "distanceKm": 10.0,
+        "registrationUrl": "https://www.racexasia.com/event/subang-jaya-half-marathon-2027-sjhm27"
+      },
+      {
+        "name": "5KM Fun Run",
+        "distanceKm": 5.0,
+        "registrationUrl": "https://www.racexasia.com/event/subang-jaya-half-marathon-2027-sjhm27"
+      }
+    ]
+  },
+  {
+    "name": "Twincity Marathon",
+    "imageUrl": "https://twincitymarathon.com/img/TCM27_Website%20ABOUT%20US_1500x1000.jpg-square.jpeg",
+    "description": "A high-participation flagship marathon connecting the smart tech hub of Cyberjaya and the administrative capital of Putrajaya on flat, fast roads.",
+    "date": "2027-01-24",
+    "stateCode": "SGR",
+    "city": "Cyberjaya",
+    "venue": "Persiaran Flora / DPULZE Shopping Centre Area",
+"registrationDeadline": "2026-10-15",
+    "organiserName": "Ten Senses (M) Sdn Bhd",
+    "officialUrl": "https://twincitymarathon.com",
+    "status": "closed",
+    "categories": [
+      {
+        "name": "Full Marathon",
+        "distanceKm": 42.195,
+        "registrationUrl": "https://twincitymarathon.com"
+      },
+      {
+        "name": "Half Marathon",
+        "distanceKm": 21.0975,
+        "registrationUrl": "https://twincitymarathon.com"
+      },
+      {
+        "name": "12KM Run",
+        "distanceKm": 12.0,
+        "registrationUrl": "https://twincitymarathon.com"
+      },
+      {
+        "name": "5KM Fun Run",
+        "distanceKm": 5.0,
+        "registrationUrl": "https://twincitymarathon.com"
+      }
+    ]
+  },
+  {
+    "name": "Pantai Malindo Half Marathon",
+    "imageUrl": "https://howei-live.ap-south-1.linodeobjects.com/public/uploads/event_banner/44001770883110.jpeg",
+    "description": "A scenic coastal run staged along the serene rural coastal paths and village routes of Balik Pulau, Penang.",
+    "date": "2027-01-31",
+    "stateCode": "PNG",
+    "city": "Pulau Pinang",
+    "venue": "SRJK(C) Yu Chye",
+"registrationDeadline": "2026-12-15",
+    "organiserName": "Howei (M) Sdn Bhd",
+    "officialUrl": "https://howei.com/registration/2124/token/ILM",
+    "status": "open",
+    "categories": [
+      {
+        "name": "Half Marathon",
+        "distanceKm": 21.0975,
+        "registrationUrl": "https://howei.com/registration/2124/token/ILM"
+      },
+      {
+        "name": "10KM Run",
+        "distanceKm": 10.0,
+        "registrationUrl": "https://howei.com/registration/2124/token/ILM"
+      }
+    ]
+  },
+  {
+    "name": "JESSELTON HALF MARATHON 2027",
+    "imageUrl": "https://images.t2u.io/upload/event/listing/0-51688-AWSS3b71f6b6e-2601-46da-bb37-1cb9a08e3303-dHOP.jpg",
+    "description": "An established city half marathon celebrating the heritage and coastal beauty of Kota Kinabalu, the historic Jesselton of Sabah.",
+    "date": "2027-01-24",
+    "stateCode": "SBH",
+    "city": "Kota Kinabalu",
+    "venue": "HOCKEY STADIUM LIKAS SPORT COMPLEX",
+"registrationDeadline": "2026-12-19",
+    "organiserName": "Jesselton Runners Club",
+    "officialUrl": "https://www.ticket2u.com.my/event/51688/jesselton-half-marathon-2027",
+    "status": "open",
+    "categories": [
+      {
+        "name": "Half Marathon",
+        "distanceKm": 21.0975,
+        "registrationUrl": "https://www.ticket2u.com.my/event/51688/jesselton-half-marathon-2027"
+      },
+      {
+        "name": "5KM Fun Run",
+        "distanceKm": 5.0,
+        "registrationUrl": "https://www.ticket2u.com.my/event/51688/jesselton-half-marathon-2027"
+      }
+    ]
+  },
+  {
+    "name": "Kota Kinabalu Marathon 2027 Powered By JomRun",
+    "imageUrl": "https://s3-ap-southeast-1.amazonaws.com/jomrun-images-new/cover_images/cover_image_BuKv1CZZNjgK6ZF.jpeg",
+    "description": "A premier East Malaysian road race traversing the scenic South China Sea shoreline and vibrant city centre of Kota Kinabalu.",
+    "date": "2027-01-17",
+    "stateCode": "SBH",
+    "city": "Kota Kinabalu",
+    "venue": "Tapak Dataran Kompleks Sukan Likas, Kota Kinabalu",
+"registrationDeadline": "2027-01-16",
+    "organiserName": "JomRun Group",
+    "officialUrl": "https://www.jomrun.com/event/Kota-Kinabalu-Marathon-2027-Powered-By-JomRun",
+    "status": "open",
+    "categories": [
+      {
+        "name": "Half Marathon",
+        "distanceKm": 21.0975,
+        "registrationUrl": "https://www.jomrun.com/event/Kota-Kinabalu-Marathon-2027-Powered-By-JomRun"
+      },
+      {
+        "name": "10KM Run",
+        "distanceKm": 10.0,
+        "registrationUrl": "https://www.jomrun.com/event/Kota-Kinabalu-Marathon-2027-Powered-By-JomRun"
+      },
+      {
+        "name": "5KM Fun Run",
+        "distanceKm": 5.0,
+        "registrationUrl": "https://www.jomrun.com/event/Kota-Kinabalu-Marathon-2027-Powered-By-JomRun"
+      }
+    ]
+  },
+  {
+    "name": "Miri Marathon 2027",
+    "imageUrl": "https://th.bing.com/th/id/OIP.fMJf030QwC3aeqJLAio41AHaE8?w=241&h=180&c=7&r=0&o=7&dpr=2&pid=1.7&rm=3",
+    "description": "The flagship full marathon of Northern Sarawak, routing thousands of participants along coastal seaside boulevards and urban highways.",
+    "date": "2027-03-21",
+    "stateCode": "SWK",
+    "city": "Miri",
+    "venue": "Stadium Miri",
+"registrationDeadline": "2027-03-20",
+    "organiserName": "Miri Marathon Association",
+    "officialUrl": "https://www.marathonmiri.com/",
+    "status": "open",
+    "categories": [
+      {
+        "name": "Full Marathon",
+        "distanceKm": 42.195,
+        "registrationUrl": "https://www.marathonmiri.com/"
+      },
+      {
+        "name": "Half Marathon",
+        "distanceKm": 21.0975,
+        "registrationUrl": "https://www.marathonmiri.com/"
+      },
+      {
+        "name": "10KM Run",
+        "distanceKm": 10.0,
+        "registrationUrl": "https://www.marathonmiri.com/"
+      },
+	{
+        "name": "5KM Fun Run",
+        "distanceKm": 5.0,
+        "registrationUrl": "https://www.marathonmiri.com/"
+      }
+
+    ]
+  },
+  {
+    "name": "Terengganu Marathon",
+    "imageUrl": "https://howei-live.ap-south-1.linodeobjects.com/public/uploads/event_banner/68281779072076.jpg",
+    "description": "A picturesque coastal marathon in the East Coast showcasing the golden sandy beaches, traditional villages, and the iconic Drawbridge of Kuala Terengganu.",
+    "date": "2027-06-12",
+    "stateCode": "TRG",
+    "city": "Kuala Terengganu",
+    "venue": "Kompleks Sukan Negeri Terengganu, Terengganu",
+"registrationDeadline": "2027-01-23",
+    "organiserName": "Kelab Olahraga Alam Sinergi",
+    "officialUrl": "https://terengganumarathon.com/",
+    "status": "open",
+    "categories": [
+      {
+        "name": "Full Marathon",
+        "distanceKm": 42.195,
+        "registrationUrl": "https://terengganumarathon.com/"
+      },
+      {
+        "name": "Half Marathon",
+        "distanceKm": 21.0975,
+        "registrationUrl": "https://terengganumarathon.com/"
+      },
+      {
+        "name": "10KM Run",
+        "distanceKm": 10.0,
+        "registrationUrl": "https://terengganumarathon.com/"
+      },
+      {
+        "name": "5KM Fun Run",
+        "distanceKm": 5.0,
+        "registrationUrl": "https://terengganumarathon.com/"
+      }
+    ]
+  },
+  {
+    "name": "Cybercity Half Marathon 2027 Powered by JomRun",
+    "imageUrl": "https://s3-ap-southeast-1.amazonaws.com/jomrun-images-new/cover_images/cover_image_hjBPVXGTd0YMr5y.jpg",
+    "description": "A fast-paced tech-hub race through the wide, tree-lined boulevards and innovative developments of Cyberjaya.",
+    "date": "2027-04-04",
+    "stateCode": "SGR",
+    "city": "Cyberjaya",
+    "venue": "Persiaran Flora, Cyberjaya",
+"registrationDeadline": "2027-04-03",
+    "organiserName": "JomRun Group",
+    "officialUrl": "https://www.jomrun.com/event/Cybercity-Half-Marathon-2027-Powered-by-JomRun",
+    "status": "open",
+    "categories": [
+      {
+        "name": "Half Marathon",
+        "distanceKm": 21.0975,
+        "registrationUrl": "https://www.jomrun.com/event/Cybercity-Half-Marathon-2027-Powered-by-JomRun"
+      },
+      {
+        "name": "10KM Fun Run",
+        "distanceKm": 10.0,
+        "registrationUrl": "https://www.jomrun.com/event/Cybercity-Half-Marathon-2027-Powered-by-JomRun"
+      },
+      {
+        "name": "5KM Fun Run",
+        "distanceKm": 5.0,
+        "registrationUrl": "https://www.jomrun.com/event/Cybercity-Half-Marathon-2027-Powered-by-JomRun"
+      }
+    ]
+  },
+  {
+    "name": "Pendang Half Marathon 2027",
+    "imageUrl": "https://howei-live.ap-south-1.linodeobjects.com/public/uploads/event_banner/62301785505773.jpeg",
+    "description": "A scenic countryside road race leading runners through Kedah's expansive emerald green paddy plains and tranquil village lanes.",
+    "date": "2027-04-24",
+    "stateCode": "KDH",
+    "city": "Pendang",
+    "venue": "Stadium Mini Pendang, Kedah",
+"registrationDeadline": "2027-03-24",
+    "organiserName": "Pelikat Batik Run",
+    "officialUrl": "https://howei.com/registration/2458/token/ILM",
+    "status": "open",
+    "categories": [
+      {
+        "name": "Half Marathon",
+        "distanceKm": 21.0975,
+        "registrationUrl": "https://howei.com/registration/2458/token/ILM"
+      },
+      {
+        "name": "10KM Run",
+        "distanceKm": 10.0,
+        "registrationUrl": "https://howei.com/registration/2458/token/ILM"
+      },
+      {
+        "name": "5KM Fun Run",
+        "distanceKm": 5.0,
+        "registrationUrl": "https://howei.com/registration/2458/token/ILM"
+      }
+    ]
+  },
+  {
+    "name": "Kajang Ultra Marathon 2027",
+    "imageUrl": "https://cdn-v3.checkpointspot.asia/banner/KUM%202027-20260709073038.png",
+    "description": "An ultra-distance road and hilly terrain challenge testing the extreme stamina and resilience of long-distance endurance runners across Hulu Langat.",
+    "date": "2027-04-24",
+    "stateCode": "SGR",
+    "city": "Kajang",
+    "venue": "Stadium Kajang",
+"registrationDeadline": "2027-03-25",
+    "organiserName": "Ultra Endurance Asia",
+    "officialUrl": "https://checkpointspot.asia/event/kajang-ultra-marathon-2027",
+    "status": "open",
+    "categories": [
+      {
+        "name": "100KM Ultra Marathon",
+        "distanceKm": 100.0,
+        "registrationUrl": "https://checkpointspot.asia/event/kajang-ultra-marathon-2027"
+      },
+	{
+        "name": "50KM Ultra Marathon",
+        "distanceKm": 50.0,
+        "registrationUrl": "https://checkpointspot.asia/event/kajang-ultra-marathon-2027"
+      },
+      {
+        "name": "6 Hour",
+        "distanceKm": null,
+        "registrationUrl": "https://checkpointspot.asia/event/kajang-ultra-marathon-2027"
+      },
+      {
+        "name": "12 Hour",
+        "distanceKm": null,
+        "registrationUrl": "https://checkpointspot.asia/event/kajang-ultra-marathon-2027"
+      },
+      {
+        "name": "24 Hour",
+        "distanceKm": null,
+        "registrationUrl": "https://checkpointspot.asia/event/kajang-ultra-marathon-2027"
+      }
+    ]
+  },
+  {
+    "name": "TUBA OCEAN RUN 2027",
+    "imageUrl": "https://cdn-v3.checkpointspot.asia/banner/TUBA%20OCEAN%20RUN%20BANNER-20260820100044.png",
+    "description": "A picturesque island run staged across the untouched coastal scenery, fishing settlements, and ocean trails of Pulau Tuba, Langkawi.",
+    "date": "2027-05-08",
+    "stateCode": "KDH",
+    "city": "Langkawi",
+    "venue": "Tuba Island, Langkawi, Kedah, Malaysia",
+"registrationDeadline": "2027-03-31",
+    "organiserName": "Langkawi Tourism Association",
+    "officialUrl": "https://checkpointspot.asia/event/TUBA-OCEAN-RUN-2027",
+    "status": "open",
+    "categories": [
+      {
+        "name": "30KM Marathon",
+        "distanceKm": 30.0,
+        "registrationUrl": "https://checkpointspot.asia/event/TUBA-OCEAN-RUN-2027"
+      },
+      {
+        "name": "18KM Run",
+        "distanceKm": 18.0,
+        "registrationUrl": "https://checkpointspot.asia/event/TUBA-OCEAN-RUN-2027"
+      },
+      {
+        "name": "8KM Fun Run",
+        "distanceKm": 8.0,
+        "registrationUrl": "https://checkpointspot.asia/event/TUBA-OCEAN-RUN-2027"
+      }
+    ]
+  },
+{
+  "name": "Malaysia Marathon 2027",
+  "imageUrl": "https://cdn-v3.checkpointspot.asia/banner/BANNER-Resize-20260826075521.jpg",
+  "description": "A premier national road race taking runners through key landmarks and scenic urban avenues in the capital city of Kuala Lumpur.",
+  "date": "2027-08-15",
+  "stateCode": "KUL",
+  "city": "Kuala Lumpur",
+  "venue": "Dataran Merdeka",
+  "organiserName": "Malaysia Marathon Committee",
+  "officialUrl": "https://checkpointspot.asia/event/malaysia-marathon-2027",
+  "status": "open",
+  "categories": [
+    {
+      "name": "Full Marathon",
+      "distanceKm": 42.195,
+      "registrationUrl": "https://checkpointspot.asia/event/malaysia-marathon-2027"
+    },
+    {
+      "name": "Half Marathon",
+      "distanceKm": 21.0975,
+      "registrationUrl": "https://checkpointspot.asia/event/malaysia-marathon-2027"
+    },
+    {
+      "name": "10KM Speed Run",
+      "distanceKm": 10.0,
+      "registrationUrl": "https://checkpointspot.asia/event/malaysia-marathon-2027"
+    },
+    {
+      "name": "5KM Fun Run",
+      "distanceKm": 5.0,
+      "registrationUrl": "https://checkpointspot.asia/event/malaysia-marathon-2027"
+    }
+  ]
+},
+{
+  "name": "Alor Setar Marathon 2027",
+  "imageUrl": "https://howei-live.ap-south-1.linodeobjects.com/public/uploads/event_banner/59621791556791.jpeg",
+  "description": "An annual premier road marathon held in the royal capital of Kedah, routing runners past historical state landmarks, rural paddy roads, and the city center.",
+  "date": "2027-09-03",
+  "stateCode": "KDH",
+  "city": "Alor Setar",
+  "venue": "Medan Bandar Alor Setar, Kedah",
+"registrationDeadline": "2027-06-30",
+  "organiserName": "Northern Runners Resources",
+  "officialUrl": "https://howei.com/registration/2612/token/ILM",
+  "status": "open",
+  "categories": [
+    {
+      "name": "Full Marathon",
+      "distanceKm": 42.195,
+      "registrationUrl": "https://howei.com/registration/2612/token/ILM"
+    },
+    {
+      "name": "Half Marathon",
+      "distanceKm": 21.0975,
+      "registrationUrl": "https://howei.com/registration/2612/token/ILM"
+    },
+    {
+      "name": "10KM Run",
+      "distanceKm": 10.0,
+      "registrationUrl": "https://howei.com/registration/2612/token/ILM"
+    },
+    {
+      "name": "5KM Fun Run",
+      "distanceKm": 5.0,
+      "registrationUrl": "https://howei.com/registration/2612/token/ILM"
+    },
+    {
+      "name": "1KM Kids Dash",
+      "distanceKm": 1.0,
+      "registrationUrl": "https://howei.com/registration/2612/token/ILM"
+    }
+  ]
+}
+]
