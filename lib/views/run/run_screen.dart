@@ -13,7 +13,6 @@ import '../../viewmodels/run_viewmodel.dart';
 import '../../widgets/auth_widgets.dart';
 import '../../widgets/route_maps.dart';
 import '../history/activity_detail_screen.dart';
-import 'gps_lab_screen.dart';
 
 /// Live run screen. Needs a RunViewModel and a ProfileStore above it.
 class RunScreen extends StatefulWidget {
@@ -418,13 +417,6 @@ class _RunScreenState extends State<RunScreen> {
         Text(text, textAlign: TextAlign.center, style: AppText.bodyMuted),
         const _BatteryTip(),
         if (vm.streamError != null) AuthErrorText(vm.streamError),
-        if (kDebugMode)
-          TextButton(
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => const GpsLabScreen()),
-            ),
-            child: Text('GPS lab (debug)', style: AppText.link),
-          ),
       ],
     );
   }

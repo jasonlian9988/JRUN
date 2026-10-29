@@ -25,9 +25,9 @@ class LocationTrackingService {
   }
 
   /// A fix roughly every 2 seconds. Cancelling the subscription stops the
-  /// foreground service.
-  /// With [foreground] false the stream runs without the foreground service
-  /// (used only to diagnose problems in the GPS lab).
+  /// foreground service. [foreground] is false for the GPS preview before
+  /// Start is pressed (no notification needed yet) and true once the run
+  /// is recording, so tracking continues with the screen off.
   Stream<Position> getLocationStream({bool foreground = true}) {
     final settings = AndroidSettings(
       accuracy: LocationAccuracy.best,
@@ -43,9 +43,4 @@ class LocationTrackingService {
     );
     return Geolocator.getPositionStream(locationSettings: settings);
   }
-
-  /// One-shot position request, used by the GPS lab diagnostics.
-  Future<Position> getOnce() => Geolocator.getCurrentPosition(
-        locationSettings: AndroidSettings(accuracy: LocationAccuracy.best),
-      ).timeout(const Duration(seconds: 25));
 }
