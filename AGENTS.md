@@ -85,9 +85,8 @@ View (widgets) -> ViewModel (ChangeNotifier) -> Repository / Service -> Firestor
 - `services/location_tracking_service.dart`: permission check and the location stream
   (`foreground: true` uses the geolocator foreground service + notification).
 - `viewmodels/`: `AuthViewModel`, `ProfileSetupViewModel`, `ProfileStore`, `RunViewModel`.
-- `views/`: `auth/`, `profile/`, `shell/main_shell.dart` (bottom nav; Home is a
-  placeholder), `run/run_screen.dart`, `run/gps_lab_screen.dart` (debug experiment
-  screen), `history/` (list screen; detail screen is a full-bleed map behind a
+- `views/`: `auth/`, `profile/`, `shell/main_shell.dart` (bottom nav), `run/run_screen.dart`,
+  `history/` (list screen; detail screen is a full-bleed map behind a
   draggable sheet, same mechanic as Events — see below).
 - `domain/run_detail.dart`: `kmSplits()` turns `splitSeconds` into per-km `KmSplit`
   rows (pace, partial-km flag), shared by the Splits table and the pace trend chart
@@ -107,7 +106,7 @@ View (widgets) -> ViewModel (ChangeNotifier) -> Repository / Service -> Firestor
   `utils/rank_format.dart`. Loaded when the tab becomes active, pull-to-refresh, min 20 s between automatic reloads.
 - Home: `domain/home_stats.dart` (`weekStatsFor`, `dailyStreak`, `weekDailyKm`), `domain/prediction.dart` (Riegel + ridge log-log fit),
   `repositories/home_repository.dart` (`HomeSource`), `viewmodels/home_viewmodel.dart` (last 60 days, stream), `utils/home_format.dart`,
-  `views/home/home_tab.dart` (the `HomeScreen` placeholder in the same folder is unused). Run titles are the derived
+  `views/home/home_tab.dart` (wired into `main_shell.dart` 29 Oct). Run titles are the derived
   "Morning/Afternoon/Evening/Night run" (`activityTitle`); route naming does not exist.
 - Logout guard: `repositories/pending_sync_repository.dart` (counts runs still waiting to sync; local cache only, works offline),
   `views/profile/logout_flow.dart` (`confirmLogout`: warns "N runs have not been synced yet" before logging out), `utils/sync_text.dart`.

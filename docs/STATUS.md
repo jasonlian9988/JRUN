@@ -24,6 +24,11 @@
   (Known problem 6: no server to delay sign-out on Spark). **Verified on device 29 Oct** (wording,
   singular/plural, "Log out anyway" still loses the run as expected, normal dialog when nothing
   pending).
+- **Home (Sprint 4)**: this week's distance/runs, 7-day strip, daily streak, race prediction card
+  (General estimate below 5 valid runs, Personal estimate at 5+, "How estimates work" explanation
+  sheet), recent runs list linking to the activity detail screen. Reads the last 60 days (limit 60,
+  `homeWindowDays`) with one `startedAt` query. The Progress chart section (Week/Month x
+  Distance/Pace/Runs) is NOT built yet (2-5 Nov). **Verified on device 29 Oct.**
 
 ## Known problems (priority order)
 1. **Screen-off tracking: student re-tested on 28 Oct and reports no problems** (earlier it was unreliable on the
@@ -63,9 +68,6 @@
   (not in the 21 FR rows, would need a new runtime permission — `permission_handler` already broke
   the build once, see section 3 — and the student's own Strava reference screenshot doesn't show it
   either); revisit only if the student decides it's worth the risk this late in the schedule.
-- **Home (Sprint 4): code written 29 Oct from the 4 Stitch screens (this week + 7-day strip + streak, prediction card with "How estimates work" sheet, recent runs), not yet compiled or verified on device.**
-  The Progress chart section (Week/Month x Distance/Pace/Runs) is NOT built yet (2-5 Nov). Home reads the last 60 days (limit 60) with one
-  `startedAt` query; measure the Home load time on the phone for the NFR "2 s".
 - **Rank (Sprint 4): code compiles clean (`flutter analyze` 0 errors) and unit tests pass (104/104,
   28 Oct); not yet verified on device.** Tab is wired in `main_shell.dart`. To do: create a SECOND
   verified account and run with both to see two rows; check that the Firestore rules allow `list`
@@ -80,7 +82,7 @@
 | User Management (4) | Done (register, login, reset password, edit age/height/weight) |
 | Running Tracking (5) | Done. Needs test evidence for offline save -> sync |
 | AI Performance Prediction (3) | NOT built. **Text does not match the plan**: report says Linear Regression and >= 5 runs; plan is Riegel general estimate (>= 1 valid run of 2 km) + personal log-log regression with shrinkage (>= 5 valid runs, see "Prediction spec"). Rewrite these 3 rows + ML chapter, tell the supervisor on 13 Nov |
-| Progress Visualization (3) | History + details done (detail screen now also has a per-km pace trend chart, **which is not** the weekly/monthly chart the FR asks for). Statistics and weekly/monthly charts of distance, pace, frequency NOT built (Home is a placeholder) |
+| Progress Visualization (3) | History + details done (detail screen now also has a per-km pace trend chart, **which is not** the weekly/monthly chart the FR asks for). Home done (this week, streak, prediction, recent runs). Weekly/monthly chart of distance, pace, frequency NOT built |
 | Event Discovery (4) | Done (date filter = 30/90-day ranges). Map zoom/recentre verified on device 28 Oct |
 | Leaderboard (2) | Code compiles clean, unit tests pass (104/104); needs 2nd account for device verification |
 NFR evidence still to collect: 2 s response, prediction < 3 s, "minimize data loss" (logout with unsynced runs, killed process).
