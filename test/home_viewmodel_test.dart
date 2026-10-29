@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:JRun/domain/prediction.dart';
+import 'package:JRun/domain/progress_chart.dart';
 import 'package:JRun/models/running_activity.dart';
 import 'package:JRun/repositories/home_repository.dart';
 import 'package:JRun/viewmodels/home_viewmodel.dart';
@@ -173,5 +174,46 @@ void main() {
     vm.dispose();
     expect(() => c.add(const []), returnsNormally);
     await pump();
+  });
+
+  group('progress chart state', () {
+    test('defaults to the week and distance', () {
+      final vm = make();
+      expect(vm.period, ProgressPeriod.week);
+      expect(vm.metric, ProgressMetric.distance);
+      expect(vm.progress.buckets.length, 7);
+      expect(vm.hasRuns, isFalse);
+    });
+
+    test('switching the period rebuilds the buckets', () async {
+      final vm = make()..start();
+      src.current.add([
+        act(my(2026, 10, 28, 6), 5, 1500),
+        act(my(2026, 10, 10, 6), 8, 2700), // outside this week, inside 30 days
+      ]);
+      await pump();
+      expect(vm.hasRuns, isTrue);
+      expect(vm.progress.totalRuns, 1);
+
+      vm.selectPeriod(ProgressPeriod.month);
+      expect(vm.progress.buckets.length, monthWindowDays);
+      expect(vm.progress.totalRuns, 2);
+
+      vm.selectPeriod(ProgressPeriod.week);
+      expect(vm.progress.totalRuns, 1);
+    });
+
+    test('switching the metric notifies without touching the data', () async {
+      final vm = make()..start();
+      src.current.add([act(my(2026, 10, 28, 6), 5, 1500)]);
+      await pump();
+      var calls = 0;
+      vm.addListener(() => calls++);
+      vm.selectMetric(ProgressMetric.pace);
+      expect(vm.metric, ProgressMetric.pace);
+      expect(calls, 1);
+      vm.selectMetric(ProgressMetric.pace); // same value: no notification
+      expect(calls, 1);
+    });
   });
 }

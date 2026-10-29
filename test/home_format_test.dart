@@ -1,5 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:JRun/domain/home_stats.dart';
 import 'package:JRun/domain/prediction.dart';
+import 'package:JRun/domain/progress_chart.dart';
 import 'package:JRun/utils/home_format.dart';
 
 void main() {
@@ -44,6 +46,37 @@ void main() {
             status: PredictionStatus.general, validRunCount: 4)),
         'General estimate · 1 more run for a personal estimate',
       );
+    });
+  });
+
+  test('shortDayLabel', () {
+    expect(shortDayLabel(DateTime.utc(2026, 10, 28)), 'Wed 28 Oct');
+    expect(shortDayLabel(DateTime.utc(2026, 11, 1)), 'Sun 1 Nov');
+  });
+
+  group('progressSummary', () {
+    final now = DateTime.utc(2026, 10, 28, 4); // Wed 12:00 Malaysia
+    final runs = [
+      RunSummary(
+          startedAt: DateTime.utc(2026, 10, 28, 0), distanceKm: 5, durationSeconds: 1500),
+      RunSummary(
+          startedAt: DateTime.utc(2026, 10, 27, 0), distanceKm: 5, durationSeconds: 1700),
+    ];
+
+    test('distance, runs and pace for the week', () {
+      final s = buildProgress(runs, now, ProgressPeriod.week);
+      expect(progressSummary(s, ProgressMetric.distance), 'This week \u00B7 10.0 km');
+      expect(progressSummary(s, ProgressMetric.runs), 'This week \u00B7 2 runs');
+      expect(progressSummary(s, ProgressMetric.pace),
+          'This week \u00B7 avg 5\'20" /km');
+    });
+
+    test('month label and empty pace', () {
+      final s = buildProgress(const [], now, ProgressPeriod.month);
+      expect(progressSummary(s, ProgressMetric.pace),
+          'Last 30 days \u00B7 no pace yet');
+      expect(progressSummary(s, ProgressMetric.runs),
+          'Last 30 days \u00B7 0 runs');
     });
   });
 }

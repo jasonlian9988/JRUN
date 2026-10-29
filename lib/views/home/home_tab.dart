@@ -13,9 +13,9 @@ import '../../widgets/auth_widgets.dart';
 import '../../widgets/route_thumbnail.dart';
 import '../history/activity_detail_screen.dart';
 import '../history/history_screen.dart';
+import 'progress_section.dart';
 
-/// Home tab: this week, race predictions, recent runs.
-/// (The Progress chart section is added with the charts task.)
+/// Home tab: this week, race predictions, recent runs, progress chart.
 ///
 /// [isActive] is true while the tab is selected.
 class HomeTab extends StatefulWidget {
@@ -87,6 +87,8 @@ class _HomeBody extends StatelessWidget {
           _PredictionSection(onStartRun: onStartRun),
           const SizedBox(height: 28),
           const _RecentSection(),
+          const SizedBox(height: 28),
+          const ProgressSection(),
         ],
       ],
     );

@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import '../domain/home_stats.dart';
 import '../domain/leaderboard_rules.dart' show WeekInfo, weekInfoFor;
 import '../domain/prediction.dart';
+import '../domain/progress_chart.dart';
 import '../models/running_activity.dart';
 import '../repositories/home_repository.dart';
 
@@ -24,6 +25,7 @@ class HomeViewModel extends ChangeNotifier {
         _clock = clock ?? DateTime.now {
     _now = _clock();
     _week = weekInfoFor(_now);
+    _progress = buildProgress(const [], _now, _period);
   }
 
   final String uid;
@@ -45,6 +47,9 @@ class HomeViewModel extends ChangeNotifier {
   PredictionOutcome _prediction = const PredictionOutcome(
       status: PredictionStatus.notEnoughData, validRunCount: 0);
   List<RunningActivity> _recent = const [];
+  ProgressPeriod _period = ProgressPeriod.week;
+  ProgressMetric _metric = ProgressMetric.distance;
+  late ProgressSeries _progress;
 
   HomeStatus get status => _status;
   DateTime get now => _now;
@@ -59,6 +64,28 @@ class HomeViewModel extends ChangeNotifier {
 
   /// The newest [recentRunsShown] runs.
   List<RunningActivity> get recent => _recent;
+
+  /// True once the runner has at least one run in the loaded window.
+  bool get hasRuns => _activities.isNotEmpty;
+
+  ProgressPeriod get period => _period;
+  ProgressMetric get metric => _metric;
+
+  /// Buckets for the chart under "Progress" (period applied).
+  ProgressSeries get progress => _progress;
+
+  void selectPeriod(ProgressPeriod p) {
+    if (p == _period) return;
+    _period = p;
+    _recompute();
+    _notify();
+  }
+
+  void selectMetric(ProgressMetric m) {
+    if (m == _metric) return;
+    _metric = m;
+    _notify();
+  }
 
   /// Starts (or restarts, after an error) listening to the runner's runs.
   void start() {
@@ -108,6 +135,7 @@ class HomeViewModel extends ChangeNotifier {
     _weekStats = weekStatsFor(summaries, _now);
     _streak = dailyStreak(summaries, _now);
     _weekDaily = weekDailyKm(summaries, _now);
+    _progress = buildProgress(summaries, _now, _period);
 
     _prediction = predictRaces([
       for (final a in _activities)
