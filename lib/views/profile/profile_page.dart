@@ -5,10 +5,10 @@ import '../../models/user_profile.dart';
 import '../../repositories/user_repository.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_text.dart';
-import '../../viewmodels/auth_viewmodel.dart';
 import '../../viewmodels/profile_setup_viewmodel.dart';
 import '../../viewmodels/profile_store.dart';
 import '../history/history_screen.dart';
+import 'logout_flow.dart';
 import 'profile_setup_screen.dart';
 import 'reset_password_screen.dart';
 
@@ -40,32 +40,6 @@ class ProfilePage extends StatelessWidget {
     Navigator.of(context).push(
       MaterialPageRoute(builder: (_) => ResetPasswordScreen(email: email)),
     );
-  }
-
-  Future<void> _confirmLogout(BuildContext context) async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.surface,
-        title: Text('Log out?', style: AppText.headlineSm),
-        content: Text('You will need to log in again to use JRun.',
-            style: AppText.bodyMuted),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: Text('Cancel', style: AppText.link),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: Text('Log out',
-                style: AppText.link.copyWith(color: AppColors.error)),
-          ),
-        ],
-      ),
-    );
-    if (ok == true && context.mounted) {
-      context.read<AuthViewModel>().logout();
-    }
   }
 
   @override
@@ -100,7 +74,7 @@ class ProfilePage extends StatelessWidget {
         const SizedBox(height: 8),
         Center(
           child: TextButton.icon(
-            onPressed: () => _confirmLogout(context),
+            onPressed: () => confirmLogout(context, uid: profile.uid),
             icon: const Icon(Icons.logout, size: 18, color: AppColors.errorSoft),
             label: Text('Log out',
                 style: AppText.bodyMd.copyWith(
