@@ -53,7 +53,7 @@ almost no slack. Prefer the smallest change that works.
 ## 4. Stack and commands
 Flutter (Dart 3), Provider (`ChangeNotifier` MVVM), `firebase_core`, `firebase_auth`,
 `cloud_firestore`, `geolocator` + `geolocator_android` (foreground service),
-`flutter_map` + `latlong2`, `url_launcher`, `fl_chart`, `google_fonts` (Lexend, Plus Jakarta Sans;
+`flutter_map` + `latlong2`, `url_launcher`, `fl_chart`, `google_fonts` (Barlow Condensed, Plus Jakarta Sans;
 fetched at runtime for now, must be bundled before testing phase because the app is used offline).
 
 ```
@@ -92,7 +92,9 @@ View (widgets) -> ViewModel (ChangeNotifier) -> Repository / Service -> Firestor
   rows (pace, partial-km flag), shared by the Splits table and the pace trend chart
   (`views/history/pace_trend_chart.dart`, `fl_chart`) on the activity detail screen.
 - `widgets/`: shared auth widgets, floating bottom nav, `route_maps.dart` (flutter_map),
-  `route_thumbnail.dart` (hand-drawn route preview, no tiles).
+  `route_thumbnail.dart` (hand-drawn route preview, no tiles), `run_row.dart` (`RunRow`, flat run list row shared by
+  Home and Run history), `stat_value.dart` (`StatValue`: number + unit that shrinks to fit instead of truncating;
+  use it for every big number).
 - `theme/`: `AppColors`, `AppText`, `AppTheme`. `utils/`: `format.dart`, `validators.dart`.
 - Events: `domain/malaysia_states.dart` (16 state codes), `domain/event_rules.dart`,
   `domain/event_regions.dart` (map regions, pin positions, `fitMapView`),
@@ -148,6 +150,9 @@ Events rules (implemented in `domain/event_rules.dart`, unit-tested):
   list screen with empty state ("Clear Filters", "Browse Other States"), detail screen.
   Not built on purpose (no data / out of scope): search, category chips (Trail etc.), price,
   capacity, start time, bookmarks, event photos, "Selling Fast"/"Early Bird" tags, zoom buttons.
+- Zoomed out (scale < `clusterBelowScale` 0.6) the 10 Peninsular pins are drawn as one "Peninsular Malaysia" pin
+  (`showPeninsulaCluster`, `peninsulaClusterPin`); tapping it zooms to `peninsulaBox` (`fitMapBox`), which expands the pins.
+  Read the map scale from `Matrix4.entry(0, 0)`, never `getMaxScaleOnAxis()` (the z axis is always 1). Map labels stay 10 px.
 - Map image `assets/images/malaysia_map.png` (1197x513, transparent). Pin and view coordinates in
   `event_regions.dart` are pixels of that image, estimated by eye; replacing the image means redoing them.
 - Past sample events are named with a `[TEST]` prefix.
@@ -173,8 +178,13 @@ Use `WriteBatch`, not transactions (transactions need to be online).
 ## 7. Design system ("Kinetic Amber", see `docs/DESIGN.md` and `docs/design/*.html`)
 Colors: canvas `#FAF7F1`, surface `#FFFFFF`, tint `#FDEFE2`, amber primary `#DE8A46`,
 dark amber (text links) `#914C09`, sage `#4E9F6E`, coral `#E06D53` (**only** pause/stop/warnings),
-ink `#2B2420`, muted `#8A7F73`, error `#BA1A1A`. Fonts: Lexend (headlines, numbers, tabular
-figures), Plus Jakarta Sans (body). Pill buttons (56 px), cards radius ~24, inputs radius 16.
+ink `#2B2420`, muted `#6B6158` (darkened 29 Oct), error `#BA1A1A`. Fonts (revised 29 Oct): Barlow
+Condensed (page titles and numbers, tabular figures, `AppText.number(size)`), Plus Jakarta Sans
+(everything else); Lexend is no longer used. Main-tab titles use `AppText.headlineLg` at the top left; sub-pages with a
+back button use it too. The app caps the system font scale at 1.15 (`main.dart`). Labels are sentence case ("Avg pace", "Log in"); only date
+badges, "GPS" and the map's sea label are uppercase. Bar charts: normal bars ink, the highlighted bar
+(today / fastest split) amber. Sections on Home and detail screens are flat (hairlines, no cards).
+Pill buttons (56 px), cards radius ~24, inputs radius 16.
 Use `AppColors` / `AppText`; do not hard-code colors. The HTML mock-ups are **references**:
 several mock-ups contain features that do NOT exist and must not be built (see section 8).
 

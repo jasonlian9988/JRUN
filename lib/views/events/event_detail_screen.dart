@@ -99,13 +99,13 @@ class EventDetailScreen extends StatelessWidget {
                   ),
                   if (e.description.isNotEmpty) ...[
                     const SizedBox(height: 20),
-                    Text('ABOUT', style: AppText.labelUnit),
+                    Text('About', style: AppText.labelUnit),
                     const SizedBox(height: 6),
                     Text(e.description, style: AppText.bodyMd),
                   ],
                   if (e.categories.isNotEmpty) ...[
                     const SizedBox(height: 20),
-                    Text('CATEGORIES', style: AppText.labelUnit),
+                    Text('Categories', style: AppText.labelUnit),
                     const SizedBox(height: 8),
                     EventCard(
                       padding: const EdgeInsets.symmetric(
@@ -199,7 +199,7 @@ class _InfoRow extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(label.toUpperCase(), style: AppText.labelCaption),
+                Text(label, style: AppText.labelCaption),
                 const SizedBox(height: 2),
                 Text(value, style: AppText.bodyMd),
               ],

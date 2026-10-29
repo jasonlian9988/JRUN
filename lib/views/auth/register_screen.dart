@@ -139,7 +139,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           AuthErrorText(vm.errorMessage),
                           const SizedBox(height: 20),
                           PillButton(
-                            label: 'Create Account',
+                            label: 'Create account',
                             trailingIcon: Icons.arrow_forward,
                             loading: vm.isLoading,
                             onPressed: _submit,
@@ -154,7 +154,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
             ),
             AuthFooterLink(
               prompt: 'Already have an account?',
-              action: 'Log In',
+              action: 'Log in',
               onTap: () => Navigator.of(context).pop(),
             ),
           ],

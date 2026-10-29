@@ -118,7 +118,7 @@ class AuthTextField extends StatelessWidget {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(label.toUpperCase(), style: AppText.labelUnit),
+              Text(label, style: AppText.labelUnit),
               if (labelTrailing != null) labelTrailing!,
             ],
           ),

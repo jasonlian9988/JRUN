@@ -21,8 +21,8 @@ class AppColors {
 
   // Text
   static const ink = Color(0xFF2B2420);
-  static const muted = Color(0xFF8A7F73);
-  static const mutedSoft = Color(0x998A7F73); // muted @ 60%
+  static const muted = Color(0xFF6B6158); // darkened 29 Oct for contrast
+  static const mutedSoft = Color(0x996B6158); // muted @ 60%
 
   // Feedback
   static const error = Color(0xFFBA1A1A); // YAML "error"

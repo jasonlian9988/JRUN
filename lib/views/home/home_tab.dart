@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../domain/prediction.dart';
-import '../../models/running_activity.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_text.dart';
 import '../../utils/format.dart';
@@ -10,7 +9,8 @@ import '../../utils/rank_format.dart';
 import '../../viewmodels/home_viewmodel.dart';
 import '../../viewmodels/profile_store.dart';
 import '../../widgets/auth_widgets.dart';
-import '../../widgets/route_thumbnail.dart';
+import '../../widgets/run_row.dart';
+import '../../widgets/stat_value.dart';
 import '../history/activity_detail_screen.dart';
 import '../history/history_screen.dart';
 import 'progress_section.dart';
@@ -59,8 +59,6 @@ class _HomeTabState extends State<HomeTab> {
   }
 }
 
-const _pastBar = Color(0x66DE8A46); // amber @ 40%
-
 class _HomeBody extends StatelessWidget {
   const _HomeBody({required this.onStartRun});
   final VoidCallback onStartRun;
@@ -71,7 +69,8 @@ class _HomeBody extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
       children: [
-        Text(homeDateLabel(vm.now), style: AppText.bodyMuted),
+        Text(homeDateLabel(vm.now), style: AppText.bodySm),
+        const SizedBox(height: 2),
         Text('Home', style: AppText.headlineLg),
         const SizedBox(height: 16),
         if (vm.status == HomeStatus.loading)
@@ -106,9 +105,7 @@ class _SectionHeader extends StatelessWidget {
       height: 40,
       child: Row(
         children: [
-          Text(title,
-              style: AppText.bodyMd.copyWith(
-                  fontWeight: FontWeight.w600, fontSize: 15)),
+          Text(title, style: AppText.headlineSm),
           const Spacer(),
           if (trailing != null) trailing!,
         ],
@@ -137,17 +134,11 @@ class _WeekSection extends StatelessWidget {
           title: 'This week',
           trailing: Text(weekRangeLabel(vm.week), style: AppText.bodySm),
         ),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.baseline,
-          textBaseline: TextBaseline.alphabetic,
-          children: [
-            Text(
-              w.totalKm.toStringAsFixed(1),
-              style: AppText.telemetry.copyWith(fontSize: 48, height: 52 / 48),
-            ),
-            const SizedBox(width: 6),
-            Text('km', style: AppText.bodyMuted),
-          ],
+        StatValue(
+          value: w.totalKm.toStringAsFixed(1),
+          valueStyle: AppText.number(72),
+          unit: 'km',
+          unitStyle: AppText.number(24, color: AppColors.muted),
         ),
         const SizedBox(height: 12),
         _hairline,
@@ -157,54 +148,37 @@ class _WeekSection extends StatelessWidget {
             children: [
               Expanded(
                 child: _Stat(
-                  label: 'RUNS',
+                  label: 'Runs',
                   first: true,
-                  child: Text('${w.runCount}', style: _statValue),
+                  child: StatValue(value: '${w.runCount}', valueStyle: _statValue),
                 ),
               ),
               const _VerticalHairline(),
               Expanded(
                 child: _Stat(
-                  label: 'AVG PACE',
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.baseline,
-                    textBaseline: TextBaseline.alphabetic,
-                    children: [
-                      Flexible(
-                        child: Text(pace == null ? '--' : formatPace(pace),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: _statValue),
-                      ),
-                      if (pace != null) ...[
-                        const SizedBox(width: 2),
-                        Text('/km', style: AppText.bodySm),
-                      ],
-                    ],
+                  label: 'Avg pace',
+                  child: StatValue(
+                    value: pace == null ? '--' : formatPace(pace),
+                    valueStyle: _statValue,
+                    unit: pace == null ? null : '/km',
                   ),
                 ),
               ),
               const _VerticalHairline(),
               Expanded(
                 child: _Stat(
-                  label: 'STREAK',
-                  child: Row(
-                    children: [
-                      Flexible(
-                        child: Text(streakLabel(vm.streak.days),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: _statValue),
-                      ),
-                      const SizedBox(width: 4),
-                      Icon(
-                        Icons.local_fire_department,
-                        size: 16,
-                        color: vm.streak.days > 0
-                            ? AppColors.primary
-                            : AppColors.outlineVariant,
-                      ),
-                    ],
+                  label: 'Streak',
+                  child: StatValue(
+                    value: '${vm.streak.days}',
+                    valueStyle: _statValue,
+                    unit: streakUnit(vm.streak.days),
+                    trailing: Icon(
+                      Icons.local_fire_department,
+                      size: 16,
+                      color: vm.streak.days > 0
+                          ? AppColors.primary
+                          : AppColors.outlineVariant,
+                    ),
                   ),
                 ),
               ),
@@ -221,7 +195,7 @@ class _WeekSection extends StatelessWidget {
   }
 }
 
-TextStyle get _statValue => AppText.headlineMd;
+TextStyle get _statValue => AppText.number(30);
 
 class _Stat extends StatelessWidget {
   const _Stat({required this.label, required this.child, this.first = false});
@@ -237,8 +211,8 @@ class _Stat extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label, style: AppText.labelCaption),
-          const SizedBox(height: 4),
+          Text(label, style: AppText.labelUnit),
+          const SizedBox(height: 6),
           child,
         ],
       ),
@@ -282,7 +256,9 @@ class _WeekStrip extends StatelessWidget {
                       width: 12,
                       height: 8 + (_maxBar - 8) * (daily[i] / maxKm),
                       decoration: BoxDecoration(
-                        color: i == todayIndex ? AppColors.primary : _pastBar,
+                        color: i == todayIndex
+                            ? AppColors.primary
+                            : AppColors.ink,
                         borderRadius: const BorderRadius.vertical(
                             top: Radius.circular(6)),
                       ),
@@ -303,8 +279,9 @@ class _WeekStrip extends StatelessWidget {
                     style: AppText.bodySm.copyWith(
                       fontWeight:
                           i == todayIndex ? FontWeight.w700 : FontWeight.w400,
-                      color:
-                          i == todayIndex ? AppColors.ink : AppColors.muted,
+                      color: i == todayIndex
+                          ? AppColors.primaryDark
+                          : AppColors.muted,
                     ),
                   ),
                 ],
@@ -341,68 +318,45 @@ class _PredictionSection extends StatelessWidget {
             onPressed: () => showEstimateInfo(context),
           ),
         ),
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: AppColors.surface,
-            borderRadius: BorderRadius.circular(24),
-            border: Border.all(color: AppColors.amberBorder),
-            boxShadow: AppShadows.card,
+        if (has) ...[
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (var i = 0; i < outcome.predictions.length; i++) ...[
+                  if (i > 0) const _VerticalHairline(),
+                  Expanded(
+                    child: Padding(
+                      padding: EdgeInsets.only(left: i > 0 ? 16 : 0),
+                      child: _RaceTime(p: outcome.predictions[i]),
+                    ),
+                  ),
+                ],
+              ],
+            ),
           ),
-          child: has
-              ? Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    IntrinsicHeight(
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          for (var i = 0; i < outcome.predictions.length; i++) ...[
-                            if (i > 0) const _VerticalHairline(),
-                            Expanded(
-                              child: Padding(
-                                padding: EdgeInsets.only(left: i > 0 ? 16 : 0),
-                                child: _RaceTime(p: outcome.predictions[i]),
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-                    _hairline,
-                    const SizedBox(height: 12),
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        _KindPill(personal: personal),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(predictionCaption(outcome),
-                              style: AppText.bodySm),
-                        ),
-                      ],
-                    ),
-                  ],
-                )
-              : Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Record a run of 2 km or more to see your 5K and 10K '
-                      'estimates.',
-                      style: AppText.bodyMuted,
-                    ),
-                    const SizedBox(height: 16),
-                    PillButton(
-                      label: 'Start a run',
-                      trailingIcon: Icons.play_arrow,
-                      onPressed: onStartRun,
-                    ),
-                  ],
-                ),
-        ),
+          const SizedBox(height: 4),
+          Text(
+            predictionCaption(outcome),
+            style: AppText.bodySm.copyWith(
+              color: personal ? AppColors.primaryDark : AppColors.muted,
+              fontWeight: personal ? FontWeight.w600 : FontWeight.w400,
+            ),
+          ),
+        ] else ...[
+          Text(
+            'Record a run of 2 km or more to see your 5K and 10K estimates.',
+            style: AppText.bodySm,
+          ),
+          const SizedBox(height: 16),
+          PillButton(
+            label: 'Start a run',
+            trailingIcon: Icons.play_arrow,
+            onPressed: onStartRun,
+          ),
+        ],
+        const SizedBox(height: 12),
+        _hairline,
       ],
     );
   }
@@ -414,39 +368,18 @@ class _RaceTime extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text('${p.distanceKm.round()}K', style: AppText.labelUnit),
-        const SizedBox(height: 4),
-        Text(
-          formatDuration(p.seconds),
-          maxLines: 1,
-          style: AppText.telemetry.copyWith(fontSize: 32, height: 36 / 32),
-        ),
-      ],
-    );
-  }
-}
-
-class _KindPill extends StatelessWidget {
-  const _KindPill({required this.personal});
-  final bool personal;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(
-        color: personal ? AppColors.tint : AppColors.hairline,
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Text(
-        personal ? 'PERSONAL' : 'GENERAL',
-        style: AppText.labelCaption.copyWith(
-          fontWeight: FontWeight.w700,
-          color: personal ? AppColors.primaryDark : AppColors.muted,
-        ),
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('${p.distanceKm.round()}K', style: AppText.labelUnit),
+          const SizedBox(height: 6),
+          StatValue(
+            value: formatDuration(p.seconds),
+            valueStyle: AppText.number(44),
+          ),
+        ],
       ),
     );
   }
@@ -530,11 +463,11 @@ class _RecentSection extends StatelessWidget {
         if (runs.isEmpty)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 8),
-            child: Text('No runs yet.', style: AppText.bodyMuted),
+            child: Text('No runs yet.', style: AppText.bodySm),
           )
         else
           for (var i = 0; i < runs.length; i++)
-            _RecentRow(
+            RunRow(
               activity: runs[i],
               showDivider: i < runs.length - 1,
               onTap: () => Navigator.of(context).push(
@@ -545,72 +478,6 @@ class _RecentSection extends StatelessWidget {
               ),
             ),
       ],
-    );
-  }
-}
-
-class _RecentRow extends StatelessWidget {
-  const _RecentRow({
-    required this.activity,
-    required this.showDivider,
-    required this.onTap,
-  });
-
-  final RunningActivity activity;
-  final bool showDivider;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final a = activity;
-    return InkWell(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        decoration: BoxDecoration(
-          border: showDivider
-              ? const Border(bottom: BorderSide(color: AppColors.hairline))
-              : null,
-        ),
-        child: Row(
-          children: [
-            RouteThumbnail(route: a.route, size: 56),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(activityTitle(a.startedAt),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppText.bodyMd.copyWith(
-                          fontWeight: FontWeight.w600, fontSize: 15)),
-                  const SizedBox(height: 2),
-                  Text(
-                    a.isPending
-                        ? '${formatHeaderDate(a.startedAt)} · Waiting to sync'
-                        : formatHeaderDate(a.startedAt),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppText.bodySm,
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 8),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Text('${formatDistanceKm(a.distanceKm)} km',
-                    style: AppText.headlineSm),
-                const SizedBox(height: 2),
-                Text('${formatPace(a.averagePaceSecPerKm)} /km',
-                    style: AppText.bodySm),
-              ],
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

@@ -46,7 +46,7 @@ class EventsListScreen extends StatelessWidget {
                               : 'Events in ${region.name}',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: AppText.headlineMd.copyWith(fontSize: 18),
+                          style: AppText.headlineLg,
                         ),
                         Row(
                           children: [
@@ -202,7 +202,7 @@ class EventListCard extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('REGISTRATION', style: AppText.labelCaption),
+                      Text('Registration', style: AppText.labelCaption),
                       const SizedBox(height: 2),
                       Text(
                         registrationSummary(reg, e.registrationDeadline),
@@ -364,13 +364,13 @@ class EmptyEventsState extends StatelessWidget {
         ),
         const SizedBox(height: 28),
         if (vm.hasActiveFilters) ...[
-          PillButton(label: 'Clear Filters', onPressed: vm.clearFilters),
+          PillButton(label: 'Clear filters', onPressed: vm.clearFilters),
           const SizedBox(height: 12),
         ],
         OutlinedButton.icon(
           onPressed: () => showRegionSheet(context, vm),
           icon: const Icon(Icons.explore_outlined, size: 20),
-          label: Text('Browse Other States',
+          label: Text('Browse other states',
               style: AppText.labelAction.copyWith(color: AppColors.primaryDark)),
           style: OutlinedButton.styleFrom(
             foregroundColor: AppColors.primaryDark,

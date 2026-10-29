@@ -37,6 +37,15 @@ class JRunApp extends StatelessWidget {
       title: 'JRun',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light(),
+      // The layouts are tuned for normal text; a very large system font size
+      // would clip numbers and chips, so it is capped at 1.15x.
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(
+          textScaler: MediaQuery.textScalerOf(context)
+              .clamp(maxScaleFactor: 1.15),
+        ),
+        child: child!,
+      ),
       home: const AuthGate(),
     );
   }

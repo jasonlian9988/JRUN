@@ -16,8 +16,8 @@ String homeDateLabel(DateTime now) {
   return '${_weekdaysLong[my.weekday - 1]}, ${my.day} ${_months[my.month - 1]}';
 }
 
-/// "1 day", "3 days".
-String streakLabel(int days) => days == 1 ? '1 day' : '$days days';
+/// Unit shown after the streak number ("1 day", "3 days").
+String streakUnit(int days) => days == 1 ? 'day' : 'days';
 
 /// Small line under the prediction times. Empty when there is no estimate.
 String predictionCaption(PredictionOutcome outcome) {

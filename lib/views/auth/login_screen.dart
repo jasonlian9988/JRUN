@@ -126,7 +126,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           AuthErrorText(vm.errorMessage),
                           const SizedBox(height: 12),
                           PillButton(
-                            label: 'Log In',
+                            label: 'Log in',
                             trailingIcon: Icons.arrow_forward,
                             loading: vm.isLoading,
                             onPressed: _submit,
@@ -141,7 +141,7 @@ class _LoginScreenState extends State<LoginScreen> {
             ),
             AuthFooterLink(
               prompt: "Don't have an account?",
-              action: 'Sign Up',
+              action: 'Sign up',
               onTap: () => Navigator.of(context).push(
                 MaterialPageRoute(builder: (_) => const RegisterScreen()),
               ),

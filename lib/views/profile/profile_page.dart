@@ -5,6 +5,7 @@ import '../../models/user_profile.dart';
 import '../../repositories/user_repository.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_text.dart';
+import '../../widgets/stat_value.dart';
 import '../../viewmodels/profile_setup_viewmodel.dart';
 import '../../viewmodels/profile_store.dart';
 import '../history/history_screen.dart';
@@ -49,9 +50,9 @@ class ProfilePage extends StatelessWidget {
     final email = FirebaseAuth.instance.currentUser?.email ?? '';
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
       children: [
-        const _TopBar(),
+        Text('Profile', style: AppText.headlineLg),
         const SizedBox(height: 8),
         _Header(name: profile.displayName, email: email),
         const SizedBox(height: 20),
@@ -86,24 +87,6 @@ class ProfilePage extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-class _TopBar extends StatelessWidget {
-  const _TopBar();
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      height: 56,
-      child: Row(
-        children: [
-          Image.asset('assets/images/logo.png', width: 22, height: 22),
-          const SizedBox(width: 8),
-          Text('Profile', style: AppText.headlineMd),
-        ],
-      ),
     );
   }
 }
@@ -185,27 +168,32 @@ class _LifetimeCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('LIFETIME ACTIVITY', style: AppText.labelUnit),
+          Text('Lifetime activity', style: AppText.labelUnit),
           const SizedBox(height: 16),
           IntrinsicHeight(
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Expanded(
-                  child: _Metric(
-                    value: profile.totalDistanceKm.toStringAsFixed(2),
-                    unit: 'km',
-                    caption: 'Total Distance',
+                  flex: 6,
+                  child: Padding(
+                    padding: const EdgeInsets.only(right: 16),
+                    child: _Metric(
+                      value: profile.totalDistanceKm.toStringAsFixed(2),
+                      unit: 'km',
+                      caption: 'Total distance',
+                    ),
                   ),
                 ),
                 Container(width: 1, color: AppColors.statDivider),
                 Expanded(
+                  flex: 5,
                   child: Padding(
                     padding: const EdgeInsets.only(left: 16),
                     child: _Metric(
                       value: '${profile.runCount}',
                       unit: 'runs',
-                      caption: 'Total Runs',
+                      caption: 'Total runs',
                     ),
                   ),
                 ),
@@ -234,19 +222,16 @@ class _Metric extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.baseline,
-          textBaseline: TextBaseline.alphabetic,
-          children: [
-            Flexible(
-              child: Text(value,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppText.telemetry),
-            ),
-            const SizedBox(width: 4),
-            Text(unit.toUpperCase(), style: AppText.labelUnit),
-          ],
+        // Fixed height, anchored to the bottom, so both metrics and their
+        // captions line up even when one of them has to shrink.
+        SizedBox(
+          height: 44,
+          child: StatValue(
+            value: value,
+            valueStyle: AppText.number(40),
+            unit: unit,
+            alignment: Alignment.bottomLeft,
+          ),
         ),
         const SizedBox(height: 4),
         Text(caption,
@@ -273,7 +258,7 @@ class _RunnerStats extends StatelessWidget {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('Runner Stats', style: AppText.headlineSm),
+              Text('Runner stats', style: AppText.headlineSm),
               TextButton(
                 onPressed: onEdit,
                 style: TextButton.styleFrom(
@@ -334,27 +319,15 @@ class _StatTile extends StatelessWidget {
       decoration: _cardDecoration(radius: 20),
       child: Column(
         children: [
-          Text(label.toUpperCase(), style: AppText.labelUnit),
+          Text(label, style: AppText.labelUnit),
           const SizedBox(height: 4),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.baseline,
-            textBaseline: TextBaseline.alphabetic,
-            children: [
-              Flexible(
-                child: Text(
-                  value ?? '\u2014',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppText.telemetrySm.copyWith(
-                      color: value == null ? AppColors.muted : AppColors.ink),
-                ),
-              ),
-              if (value != null) ...[
-                const SizedBox(width: 2),
-                Text(unit, style: AppText.labelCaption),
-              ],
-            ],
+          StatValue(
+            value: value ?? '—',
+            valueStyle: AppText.telemetrySm.copyWith(
+                color: value == null ? AppColors.muted : AppColors.ink),
+            unit: value == null ? null : unit,
+            unitStyle: AppText.labelCaption,
+            alignment: Alignment.center,
           ),
         ],
       ),

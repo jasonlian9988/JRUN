@@ -160,35 +160,69 @@ class RangeChips extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
+    // Three equal pills that share the width, so no label is ever clipped.
+    return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
       child: Row(
         children: [
-          for (final r in EventDateRange.values) ...[
-            ChoiceChip(
-              label: Text(r.label),
-              selected: selected == r,
-              onSelected: (_) => onSelected(r),
-              showCheckmark: false,
-              backgroundColor: AppColors.surface,
-              selectedColor: AppColors.primary,
-              side: BorderSide(
-                color: selected == r
-                    ? AppColors.primary
-                    : AppColors.outlineSoft,
+          for (var i = 0; i < EventDateRange.values.length; i++) ...[
+            if (i > 0) const SizedBox(width: 8),
+            Expanded(
+              child: _RangePill(
+                label: EventDateRange.values[i].label,
+                selected: selected == EventDateRange.values[i],
+                onTap: () => onSelected(EventDateRange.values[i]),
               ),
-              shape: const StadiumBorder(),
-              labelStyle: AppText.bodySm.copyWith(
-                color: selected == r
-                    ? Colors.white
-                    : AppColors.onSurfaceVariant,
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _RangePill extends StatelessWidget {
+  const _RangePill({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: GestureDetector(
+        onTap: onTap,
+        behavior: HitTestBehavior.opaque,
+        child: Container(
+          height: 40,
+          alignment: Alignment.center,
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          decoration: BoxDecoration(
+            color: selected ? AppColors.primary : AppColors.surface,
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(
+              color: selected ? AppColors.primary : AppColors.outlineSoft,
+            ),
+          ),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              label,
+              maxLines: 1,
+              style: AppText.bodySm.copyWith(
+                color: selected ? Colors.white : AppColors.onSurfaceVariant,
                 fontWeight: FontWeight.w700,
               ),
             ),
-            const SizedBox(width: 8),
-          ],
-        ],
+          ),
+        ),
       ),
     );
   }

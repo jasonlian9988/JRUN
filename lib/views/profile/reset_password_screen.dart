@@ -102,7 +102,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                     const SizedBox(height: 24),
                     Padding(
                       padding: const EdgeInsets.only(left: 4, bottom: 6),
-                      child: Text('ACCOUNT EMAIL', style: AppText.labelUnit),
+                      child: Text('Account email', style: AppText.labelUnit),
                     ),
                     Container(
                       padding: const EdgeInsets.symmetric(
@@ -132,7 +132,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                     AuthErrorText(vm.errorMessage),
                     const SizedBox(height: 16),
                     PillButton(
-                      label: _sent ? 'Link sent' : 'Send Reset Link',
+                      label: _sent ? 'Link sent' : 'Send reset link',
                       trailingIcon: _sent ? null : Icons.arrow_forward,
                       loading: vm.isLoading,
                       onPressed: (_sent || widget.email.isEmpty) ? null : _send,

@@ -103,7 +103,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                           AuthErrorText(vm.errorMessage),
                           const SizedBox(height: 16),
                           PillButton(
-                            label: 'Send Reset Link',
+                            label: 'Send reset link',
                             trailingIcon: Icons.arrow_forward,
                             loading: vm.isLoading,
                             onPressed: _submit,
@@ -159,7 +159,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
             ),
             AuthFooterLink(
               prompt: 'Remember your password?',
-              action: 'Log In',
+              action: 'Log in',
               onTap: () => Navigator.of(context).pop(),
             ),
           ],

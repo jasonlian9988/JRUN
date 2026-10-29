@@ -232,8 +232,8 @@ class _RunScreenState extends State<RunScreen> {
       RunPhase.preparing => ('Starting', AppColors.muted),
       RunPhase.noAccess => ('No location', AppColors.coral),
       RunPhase.ready => ('Ready', AppColors.secondary),
-      RunPhase.running => ('RUNNING', AppColors.secondary),
-      RunPhase.paused => ('PAUSED', AppColors.primary),
+      RunPhase.running => ('Running', AppColors.secondary),
+      RunPhase.paused => ('Paused', AppColors.primary),
       RunPhase.saving => ('Saving', AppColors.muted),
       RunPhase.saveFailed => ('Not saved', AppColors.coral),
     };
@@ -290,7 +290,7 @@ class _RunScreenState extends State<RunScreen> {
                 ),
               ),
               const SizedBox(height: 10),
-              Text('DISTANCE', style: AppText.labelUnit),
+              Text('Distance', style: AppText.labelUnit),
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 crossAxisAlignment: CrossAxisAlignment.baseline,
@@ -298,20 +298,12 @@ class _RunScreenState extends State<RunScreen> {
                 children: [
                   Text(
                     formatDistanceKm(vm.distanceKm),
-                    style: AppText.telemetry.copyWith(
-                      fontSize: 62,
-                      height: 66 / 62,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -1.2,
-                    ),
+                    style: AppText.number(72),
                   ),
                   const SizedBox(width: 6),
                   Text(
                     'km',
-                    style: AppText.headlineMd.copyWith(
-                      color: AppColors.primary,
-                      fontWeight: FontWeight.w700,
-                    ),
+                    style: AppText.number(28, color: AppColors.primary),
                   ),
                 ],
               ),
@@ -320,17 +312,17 @@ class _RunScreenState extends State<RunScreen> {
                 children: [
                   Expanded(
                     child: _Tile(
-                      label: 'TIME',
+                      label: 'Time',
                       value: formatDuration(vm.elapsedSeconds),
-                      caption: 'MOVING',
+                      caption: 'Moving',
                     ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
                     child: _Tile(
-                      label: 'AVG PACE',
+                      label: 'Avg pace',
                       value: formatPace(vm.avgPaceSecPerKm),
-                      caption: '/KM',
+                      caption: '/km',
                     ),
                   ),
                 ],
@@ -629,7 +621,7 @@ class _HintPill extends StatelessWidget {
             child: Text('Hold Finish to end your run', style: AppText.bodySm),
           ),
           Text(
-            paused ? 'PAUSED' : 'RUNNING',
+            paused ? 'Paused' : 'Running',
             style: AppText.labelCaption.copyWith(
               color: paused ? AppColors.muted : AppColors.primary,
               fontWeight: FontWeight.w700,

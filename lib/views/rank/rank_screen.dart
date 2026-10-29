@@ -160,7 +160,7 @@ class _Header extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('Weekly Ranking', style: AppText.headlineLg),
+        Text('Weekly ranking', style: AppText.headlineLg),
         const SizedBox(height: 6),
         Wrap(
           spacing: 10,
@@ -176,10 +176,9 @@ class _Header extends StatelessWidget {
                 border: Border.all(color: AppColors.avatarBorder),
               ),
               child: Text(
-                resetLabel(week.daysUntilReset).toUpperCase(),
+                resetLabel(week.daysUntilReset),
                 style: AppText.labelCaption.copyWith(
                   color: AppColors.primaryDark,
-                  letterSpacing: 0.6,
                 ),
               ),
             ),
@@ -313,12 +312,11 @@ class _YouChip extends StatelessWidget {
         borderRadius: BorderRadius.circular(999),
       ),
       child: Text(
-        'YOU',
+        'You',
         style: AppText.labelCaption.copyWith(
           color: AppColors.primaryDark,
           fontWeight: FontWeight.w700,
-          fontSize: 9,
-          letterSpacing: 0.6,
+          fontSize: 11,
         ),
       ),
     );
@@ -341,10 +339,10 @@ class _Distance extends StatelessWidget {
           formatDistanceKm(km),
           maxLines: 1,
           softWrap: false,
-          style: AppText.telemetrySm.copyWith(fontSize: 20, height: 24 / 20),
+          style: AppText.number(24),
         ),
         const SizedBox(width: 3),
-        Text('KM', softWrap: false, style: AppText.labelUnit),
+        Text('km', softWrap: false, style: AppText.bodySm),
       ],
     );
   }

@@ -12,10 +12,10 @@ void main() {
     expect(homeDateLabel(DateTime.utc(2026, 11, 1, 16)), 'Monday, 2 Nov');
   });
 
-  test('streakLabel', () {
-    expect(streakLabel(0), '0 days');
-    expect(streakLabel(1), '1 day');
-    expect(streakLabel(3), '3 days');
+  test('streakUnit', () {
+    expect(streakUnit(0), 'days');
+    expect(streakUnit(1), 'day');
+    expect(streakUnit(3), 'days');
   });
 
   group('predictionCaption', () {

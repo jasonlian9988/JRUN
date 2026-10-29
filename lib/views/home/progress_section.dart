@@ -8,7 +8,6 @@ import '../../utils/format.dart';
 import '../../utils/home_format.dart';
 import '../../viewmodels/home_viewmodel.dart';
 
-const _pastBar = Color(0x66DE8A46); // amber @ 40%
 const _chartHeight = 190.0;
 
 /// Home "Progress": Week | Month, Distance | Pace | Runs, and one chart.
@@ -38,9 +37,7 @@ class ProgressSection extends StatelessWidget {
           height: 40,
           child: Row(
             children: [
-              Text('Progress',
-                  style: AppText.bodyMd
-                      .copyWith(fontWeight: FontWeight.w600, fontSize: 15)),
+              Text('Progress', style: AppText.headlineSm),
               const Spacer(),
               _PeriodToggle(
                 period: vm.period,
@@ -85,7 +82,7 @@ class _Message extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.symmetric(vertical: 16),
-        child: Text(text, style: AppText.bodyMuted),
+        child: Text(text, style: AppText.bodySm),
       );
 }
 
@@ -146,7 +143,7 @@ class _Segment extends StatelessWidget {
         ),
         child: Text(
           label,
-          style: AppText.bodySm.copyWith(
+          style: AppText.labelUnit.copyWith(
             fontWeight: FontWeight.w600,
             color: selected ? AppColors.ink : AppColors.muted,
           ),
@@ -182,7 +179,7 @@ class _MetricChip extends StatelessWidget {
         ),
         child: Text(
           label,
-          style: AppText.bodySm.copyWith(
+          style: AppText.labelUnit.copyWith(
             fontWeight: FontWeight.w600,
             color: selected ? Colors.white : AppColors.ink,
           ),
@@ -203,7 +200,7 @@ Widget _yText(String text) => Align(
       alignment: Alignment.centerRight,
       child: Padding(
         padding: const EdgeInsets.only(right: 8),
-        child: Text(text, style: AppText.labelCaption),
+        child: Text(text, style: AppText.bodySm.copyWith(fontSize: 11)),
       ),
     );
 
@@ -219,8 +216,9 @@ Widget _xText(ProgressSeries series, int i) {
     padding: const EdgeInsets.only(top: 6),
     child: Text(
       series.buckets[i].label,
-      style: AppText.labelCaption.copyWith(
-        color: today ? AppColors.ink : AppColors.muted,
+      style: AppText.bodySm.copyWith(
+        fontSize: 12,
+        color: today ? AppColors.primaryDark : AppColors.muted,
         fontWeight: today ? FontWeight.w700 : FontWeight.w400,
       ),
     ),
@@ -313,7 +311,9 @@ class _BarProgress extends StatelessWidget {
                   BarChartRodData(
                     toY: values[i],
                     color:
-                        i == series.todayIndex ? AppColors.primary : _pastBar,
+                        i == series.todayIndex
+                            ? AppColors.primary
+                            : AppColors.ink,
                     width: month ? 5 : 14,
                     borderRadius: BorderRadius.vertical(
                       top: Radius.circular(month ? 2 : 4),

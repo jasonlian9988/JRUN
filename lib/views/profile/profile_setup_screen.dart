@@ -241,7 +241,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text('RUNNER STATS', style: AppText.labelUnit),
+                          Text('Runner stats', style: AppText.labelUnit),
                           Text('Optional', style: AppText.labelCaption),
                         ],
                       ),
@@ -252,7 +252,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                       children: [
                         Expanded(
                           child: _StatTile(
-                            label: 'AGE',
+                            label: 'Age',
                             unit: 'yrs',
                             hint: '28',
                             controller: _ageCtl,
@@ -267,7 +267,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                         const SizedBox(width: 10),
                         Expanded(
                           child: _StatTile(
-                            label: 'HEIGHT',
+                            label: 'Height',
                             unit: 'cm',
                             hint: '175',
                             controller: _heightCtl,
@@ -284,7 +284,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                         const SizedBox(width: 10),
                         Expanded(
                           child: _StatTile(
-                            label: 'WEIGHT',
+                            label: 'Weight',
                             unit: 'kg',
                             hint: '68',
                             controller: _weightCtl,

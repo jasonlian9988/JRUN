@@ -162,8 +162,8 @@ class _SheetContent extends StatelessWidget {
       children: [
         Center(child: _dragHandle()),
         const SizedBox(height: 14),
-        Text(formatHeaderDate(a.startedAt).toUpperCase(),
-            style: AppText.labelCaption),
+        Text(formatHeaderDate(a.startedAt),
+            style: AppText.bodySm),
         const SizedBox(height: 2),
         Text(activityTitle(a.startedAt), style: AppText.headlineLg),
         const SizedBox(height: 18),
@@ -174,7 +174,7 @@ class _SheetContent extends StatelessWidget {
             Text(formatDistanceKm(a.distanceKm), style: AppText.telemetry),
             const SizedBox(width: 8),
             Text('km',
-                style: AppText.headlineSm.copyWith(color: AppColors.muted)),
+                style: AppText.number(24, color: AppColors.muted)),
           ],
         ),
         const SizedBox(height: 20),
@@ -184,7 +184,7 @@ class _SheetContent extends StatelessWidget {
             children: [
               Expanded(
                 child: _Stat(
-                  label: 'DURATION',
+                  label: 'Duration',
                   value: formatDuration(a.durationSeconds),
                   unit: '',
                   caption: 'Moving time',
@@ -195,7 +195,7 @@ class _SheetContent extends StatelessWidget {
                 child: Padding(
                   padding: const EdgeInsets.only(left: 18),
                   child: _Stat(
-                    label: 'AVG PACE',
+                    label: 'Avg pace',
                     value: formatPace(a.averagePaceSecPerKm),
                     unit: '/km',
                     caption: 'Per kilometre',
@@ -208,7 +208,7 @@ class _SheetContent extends StatelessWidget {
         if (fastest != null) ...[
           const SizedBox(height: 20),
           _Stat(
-            label: 'FASTEST SPLIT',
+            label: 'Fastest split',
             value: formatSplitPace(fastest.paceSecPerKm.round()),
             unit: '/km',
             caption: fastest.partial
@@ -224,8 +224,8 @@ class _SheetContent extends StatelessWidget {
           const SizedBox(height: 28),
           const Divider(height: 1, color: AppColors.hairline),
           const SizedBox(height: 20),
-          Text('Pace Analysis',
-              style: AppText.headlineSm.copyWith(fontWeight: FontWeight.w700)),
+          Text('Pace analysis',
+              style: AppText.headlineSm),
           const SizedBox(height: 14),
           PaceTrendChart(rows: splits),
         ],
@@ -379,12 +379,12 @@ class _SplitsSection extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text('Splits',
-            style: AppText.headlineSm.copyWith(fontWeight: FontWeight.w700)),
+            style: AppText.headlineSm),
         const SizedBox(height: 12),
         Row(
           children: [
-            SizedBox(width: 48, child: Text('KM', style: AppText.labelUnit)),
-            SizedBox(width: 56, child: Text('PACE', style: AppText.labelUnit)),
+            SizedBox(width: 48, child: Text('Km', style: AppText.labelUnit)),
+            SizedBox(width: 56, child: Text('Pace', style: AppText.labelUnit)),
           ],
         ),
         const Divider(height: 16, thickness: 1, color: AppColors.dividerSoft),
@@ -417,8 +417,8 @@ class _SplitsSection extends StatelessWidget {
                         height: 14,
                         decoration: BoxDecoration(
                           color: (rows.length > 1 && r.paceSecPerKm == fastest)
-                              ? AppColors.primaryDark
-                              : AppColors.primary,
+                              ? AppColors.primary
+                              : AppColors.ink,
                           borderRadius: BorderRadius.circular(7),
                         ),
                       ),
