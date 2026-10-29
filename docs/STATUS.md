@@ -17,6 +17,13 @@
   rest) as a safety net for an `InteractiveViewer` pinch edge case. Verified on device 28 Oct,
   including the recentre button. 16 events seeded (2 `[TEST]` past ones), `flutter analyze` /
   `flutter test` clean.
+- **Logout warning for unsynced runs**: the Log out button reads the newest 30 activities from the
+  local Firestore cache (works offline), counts the ones with `hasPendingWrites`, and if any are
+  pending shows "N runs have not been synced yet..." with a destructive "Log out anyway" button
+  instead of the plain confirm dialog. Only warns — choosing "Log out anyway" still loses the runs
+  (Known problem 6: no server to delay sign-out on Spark). **Verified on device 29 Oct** (wording,
+  singular/plural, "Log out anyway" still loses the run as expected, normal dialog when nothing
+  pending).
 
 ## Known problems (priority order)
 1. **Screen-off tracking: student re-tested on 28 Oct and reports no problems** (earlier it was unreliable on the
@@ -38,6 +45,9 @@
 4. No in-app notification permission request (permission_handler removed).
 5. Fonts are fetched at runtime; bundle them before the testing phase.
 6. Logging out with unsynced offline activities loses them (rules reject unauthenticated writes).
+   Mitigated and verified on device 29 Oct: the user is now warned and must confirm "Log out
+   anyway" (see "Done" above); the underlying loss itself is not fixable on Spark without a
+   server, so this stays a documented limitation, not a bug.
 7. App process killed by Android during a run = run lost (no crash recovery). Document as limitation.
 8. Confirmed 26 Oct: `flutter analyze` and `flutter test` pass for the splits package and
    `AppConfig.userAgentPackageName` is set to the real applicationId. Still unconfirmed: whether the
@@ -53,14 +63,16 @@
   (not in the 21 FR rows, would need a new runtime permission — `permission_handler` already broke
   the build once, see section 3 — and the student's own Strava reference screenshot doesn't show it
   either); revisit only if the student decides it's worth the risk this late in the schedule.
-- **Home (Sprint 4):** weekly/monthly distance summary + chart (fl_chart), recent runs, prediction card.
+- **Home (Sprint 4): code written 29 Oct from the 4 Stitch screens (this week + 7-day strip + streak, prediction card with "How estimates work" sheet, recent runs), not yet compiled or verified on device.**
+  The Progress chart section (Week/Month x Distance/Pace/Runs) is NOT built yet (2-5 Nov). Home reads the last 60 days (limit 60) with one
+  `startedAt` query; measure the Home load time on the phone for the NFR "2 s".
 - **Rank (Sprint 4): code compiles clean (`flutter analyze` 0 errors) and unit tests pass (104/104,
   28 Oct); not yet verified on device.** Tab is wired in `main_shell.dart`. To do: create a SECOND
   verified account and run with both to see two rows; check that the Firestore rules allow `list`
   (not only `get`) on `leaderboards/{week}/entries`; test the outside-top-50 pinned card (temporarily
   lower `leaderboardLimit` to 1, then revert); test the empty-week state.
 - **Prediction (Sprint 4-5):** Riegel default, optional per-user fit; shown on Home; thresholds: see "Prediction spec" below.
-- Logout warning when unsynced runs exist; offline behaviour tests; font bundling; test plan.
+- Offline behaviour tests; font bundling; test plan.
 
 ## Requirements coverage (report Table 3.1, 21 rows) - check before every demo
 | Module | Status 28 Oct |
@@ -68,7 +80,7 @@
 | User Management (4) | Done (register, login, reset password, edit age/height/weight) |
 | Running Tracking (5) | Done. Needs test evidence for offline save -> sync |
 | AI Performance Prediction (3) | NOT built. **Text does not match the plan**: report says Linear Regression and >= 5 runs; plan is Riegel general estimate (>= 1 valid run of 2 km) + personal log-log regression with shrinkage (>= 5 valid runs, see "Prediction spec"). Rewrite these 3 rows + ML chapter, tell the supervisor on 13 Nov |
-| Progress Visualization (3) | History + details done. Statistics and weekly/monthly charts of distance, pace, frequency NOT built (Home is a placeholder) |
+| Progress Visualization (3) | History + details done (detail screen now also has a per-km pace trend chart, **which is not** the weekly/monthly chart the FR asks for). Statistics and weekly/monthly charts of distance, pace, frequency NOT built (Home is a placeholder) |
 | Event Discovery (4) | Done (date filter = 30/90-day ranges). Map zoom/recentre verified on device 28 Oct |
 | Leaderboard (2) | Code compiles clean, unit tests pass (104/104); needs 2nd account for device verification |
 NFR evidence still to collect: 2 s response, prediction < 3 s, "minimize data loss" (logout with unsynced runs, killed process).
@@ -79,8 +91,11 @@ supervisor and moderator**; 27 Nov make-good (do not plan on it); 4 Dec draft re
 
 ## Prediction spec (single source of truth, decided 28 Oct; supersedes any other threshold in this repo)
 Only 5 km and 10 km. Computed on the device, never stored. Pure functions in `domain/`.
+- **Runs considered**: those of the last 60 days (the Home window, `homeWindowDays`).
 - **Valid run**: `distanceKm >= 1.0`, `durationSeconds > 0`, pace between 150 and 720 s/km (2:30 - 12:00 per km).
   The three numbers are named constants.
+- **Gate for both estimates (added 28 Oct, implemented in `predictRaces`)**: at least one valid run >= 2 km, otherwise
+  "not enough data". Without it, five 1.2 km runs would be extrapolated to 10 km.
 - **Fewer than 5 valid runs**: show a **General estimate** (Riegel T2 = T1 * (D2/D1)^1.06) if at least one valid run is
   >= 2 km. Anchor T1/D1 = the valid run >= 2 km with the best (lowest) pace. No run >= 2 km: say "not enough data".
 - **5 or more valid runs**: show a **Personal estimate**: ln T = a + b ln D, fitted by ridge least squares with the slope

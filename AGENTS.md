@@ -73,8 +73,7 @@ View (widgets) -> ViewModel (ChangeNotifier) -> Repository / Service -> Firestor
 ```
 - `main.dart`: providers + `AuthGate` (signed out -> Login; signed in, unverified ->
   VerifyEmail; verified -> `ProfileGate` -> profile setup or `MainShell`).
-- `config/app_config.dart`: OSM tile URL and User-Agent package name (**TODO: student
-  must set it to the real applicationId**).
+- `config/app_config.dart`: OSM tile URL and User-Agent package name (set to the real applicationId, confirmed 26 Oct).
 - `domain/geo_utils.dart`: `haversineMeters`, `weekIdFor` (ISO week in Malaysia time UTC+8, Monday start).
 - `domain/run_session.dart`: `RunSession` turns GPS fixes into distance, moving time
   (pauses excluded), km splits, route and the longest GPS gap. Distance = median of the
@@ -106,6 +105,12 @@ View (widgets) -> ViewModel (ChangeNotifier) -> Repository / Service -> Firestor
   `rankFromCountAhead`, `OwnStanding`), `repositories/leaderboard_repository.dart` (`LeaderboardSource`
   interface + Firestore implementation), `viewmodels/rank_viewmodel.dart`, `views/rank/rank_screen.dart`,
   `utils/rank_format.dart`. Loaded when the tab becomes active, pull-to-refresh, min 20 s between automatic reloads.
+- Home: `domain/home_stats.dart` (`weekStatsFor`, `dailyStreak`, `weekDailyKm`), `domain/prediction.dart` (Riegel + ridge log-log fit),
+  `repositories/home_repository.dart` (`HomeSource`), `viewmodels/home_viewmodel.dart` (last 60 days, stream), `utils/home_format.dart`,
+  `views/home/home_tab.dart` (the `HomeScreen` placeholder in the same folder is unused). Run titles are the derived
+  "Morning/Afternoon/Evening/Night run" (`activityTitle`); route naming does not exist.
+- Logout guard: `repositories/pending_sync_repository.dart` (counts runs still waiting to sync; local cache only, works offline),
+  `views/profile/logout_flow.dart` (`confirmLogout`: warns "N runs have not been synced yet" before logging out), `utils/sync_text.dart`.
 - `tool/seed_events/`: Node + firebase-admin script that validates and writes events JSON
   (`--dry-run` first). Its service-account key must never be committed.
 - Tests in `test/`: `geo_utils_test`, `run_session_test`, `format_test`, `event_rules_test`,
@@ -186,6 +191,8 @@ Splits are in scope (km | pace | bar; no elevation column).
 - Business logic goes in `domain/` or ViewModels, never in widgets. Firestore only
   through repositories. English UI strings. Small, reviewable diffs.
 - Add or update unit tests for any change in `domain/` or `utils/`.
+- The pubspec package name is `JRun` (mixed case), so test imports must be `package:JRun/...`, **not** `package:jrun/...`
+  (this broke the Rank and prediction tests once each).
 - Commit style: `feat(scope): ...`, `fix(scope): ...`. Do not commit unless asked.
 - Keep `docs/` in sync: when you change a data field or a class, tell the student which
   diagram/report sections need updating (class diagram, ERD, data dictionary).
