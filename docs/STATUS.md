@@ -1,4 +1,4 @@
-# STATUS (as of 2026-10-28)
+# STATUS (as of 2026-10-29)
 
 ## Done
 - Environment, Firebase (Spark, Firestore Standard, asia-southeast1), GitHub (private, SSH).
@@ -27,8 +27,12 @@
 - **Home (Sprint 4)**: this week's distance/runs, 7-day strip, daily streak, race prediction card
   (General estimate below 5 valid runs, Personal estimate at 5+, "How estimates work" explanation
   sheet), recent runs list linking to the activity detail screen. Reads the last 60 days (limit 60,
-  `homeWindowDays`) with one `startedAt` query. The Progress chart section (Week/Month x
-  Distance/Pace/Runs) is NOT built yet (2-5 Nov). **Verified on device 29 Oct.**
+  `homeWindowDays`) with one `startedAt` query. **Verified on device 29 Oct.**
+- **Home Progress chart**: Week | Month toggle, Distance | Pace | Runs chips, summary line, tooltips. Distance/Runs = bars
+  (today solid amber), Pace = line (lower = faster, axis not inverted). **Month = rolling last 30 days** (`monthWindowDays`), not
+  the calendar month, which would be almost empty at the start of a month. Pure logic in `domain/progress_chart.dart`
+  (`buildProgress`, axis helpers) with unit tests; widget in `views/home/progress_section.dart`. `flutter analyze` 0 errors,
+  `flutter test` 191/191 (29 Oct; one test-only `num`/`double` literal fixed). **Verified on device 29 Oct.**
 
 ## Known problems (priority order)
 1. **Screen-off tracking: student re-tested on 28 Oct and reports no problems** (earlier it was unreliable on the
@@ -73,7 +77,8 @@
   verified account and run with both to see two rows; check that the Firestore rules allow `list`
   (not only `get`) on `leaderboards/{week}/entries`; test the outside-top-50 pinned card (temporarily
   lower `leaderboardLimit` to 1, then revert); test the empty-week state.
-- **Prediction (Sprint 4-5):** Riegel default, optional per-user fit; shown on Home; thresholds: see "Prediction spec" below.
+- **Prediction:** logic (`domain/prediction.dart`) and Home card are DONE (unit tests pass, card verified on device 29 Oct). Still to do:
+  tune `shrinkageLambda` by leave-one-out on the student's own runs (needs varied-distance runs, e.g. 2/3/5 km) and record the timing for the NFR "< 3 s".
 - Offline behaviour tests; font bundling; test plan.
 
 ## Requirements coverage (report Table 3.1, 21 rows) - check before every demo
@@ -81,8 +86,8 @@
 |---|---|
 | User Management (4) | Done (register, login, reset password, edit age/height/weight) |
 | Running Tracking (5) | Done. Needs test evidence for offline save -> sync |
-| AI Performance Prediction (3) | NOT built. **Text does not match the plan**: report says Linear Regression and >= 5 runs; plan is Riegel general estimate (>= 1 valid run of 2 km) + personal log-log regression with shrinkage (>= 5 valid runs, see "Prediction spec"). Rewrite these 3 rows + ML chapter, tell the supervisor on 13 Nov |
-| Progress Visualization (3) | History + details done (detail screen now also has a per-km pace trend chart, **which is not** the weekly/monthly chart the FR asks for). Home done (this week, streak, prediction, recent runs). Weekly/monthly chart of distance, pace, frequency NOT built |
+| AI Performance Prediction (3) | Logic + Home card done (29 Oct, tests pass, card verified on device); lambda tuning and timing evidence still to do. **Report text does not match the implementation**: report says Linear Regression and >= 5 runs; plan is Riegel general estimate (>= 1 valid run of 2 km) + personal log-log regression with shrinkage (>= 5 valid runs, see "Prediction spec"). Rewrite these 3 rows + ML chapter, tell the supervisor on 13 Nov |
+| Progress Visualization (3) | History + details done (detail screen now also has a per-km pace trend chart, **which is not** the weekly/monthly chart the FR asks for). Home done and verified (this week, streak, prediction, recent runs). Weekly/monthly chart (Week | Month x Distance | Pace | Runs) done and verified on device 29 Oct; Month = last 30 days |
 | Event Discovery (4) | Done (date filter = 30/90-day ranges). Map zoom/recentre verified on device 28 Oct |
 | Leaderboard (2) | Code compiles clean, unit tests pass (104/104); needs 2nd account for device verification |
 NFR evidence still to collect: 2 s response, prediction < 3 s, "minimize data loss" (logout with unsynced runs, killed process).
@@ -116,7 +121,7 @@ Only 5 km and 10 km. Computed on the device, never stored. Pure functions in `do
 |---|---|
 | 28 - 29 Oct | Verify Rank on phone with a 2nd account; logout warning for unsynced runs; try a RELEASE apk on the phone |
 | 30 Oct - 1 Nov | Home statistics numbers (this week km, runs, daily streak); prediction pure functions + unit tests (Riegel + log-log fit with shrinkage toward 1.06, spec in "Prediction spec") |
-| 2 - 5 Nov | Weekly/monthly chart (one widget: Week/Month x Distance/Pace/Runs) |
+| 2 - 5 Nov | Weekly/monthly chart: done 29 Oct (ahead of plan) |
 | 6 - 9 Nov | Prediction card on Home with explanation panel; font bundling; fix FR/ML text in report; then weekly goal (Profile field + Home progress). **9 Nov gate: badges only if prediction and charts work** |
 | 10 - 12 Nov | Test plan + test cases (traceability to FR), demo accounts and seeded data, demo script |
 | 13 Nov (Fri) | **System Preview** + test plan due. Feature freeze |

@@ -106,6 +106,8 @@ View (widgets) -> ViewModel (ChangeNotifier) -> Repository / Service -> Firestor
   `utils/rank_format.dart`. Loaded when the tab becomes active, pull-to-refresh, min 20 s between automatic reloads.
 - Home: `domain/home_stats.dart` (`weekStatsFor`, `dailyStreak`, `weekDailyKm`), `domain/prediction.dart` (Riegel + ridge log-log fit),
   `repositories/home_repository.dart` (`HomeSource`), `viewmodels/home_viewmodel.dart` (last 60 days, stream), `utils/home_format.dart`,
+  `domain/progress_chart.dart` (`buildProgress`: Week = Mon-Sun, Month = rolling last 30 days (not calendar month), Malaysia dates; axis helpers),
+  `views/home/progress_section.dart` (Week|Month toggle, metric chips, fl_chart `BarChart` / `LineChart`),
   `views/home/home_tab.dart` (wired into `main_shell.dart` 29 Oct). Run titles are the derived
   "Morning/Afternoon/Evening/Night run" (`activityTitle`); route naming does not exist.
 - Logout guard: `repositories/pending_sync_repository.dart` (counts runs still waiting to sync; local cache only, works offline),
@@ -114,7 +116,8 @@ View (widgets) -> ViewModel (ChangeNotifier) -> Repository / Service -> Firestor
   (`--dry-run` first). Its service-account key must never be committed.
 - Tests in `test/`: `geo_utils_test`, `run_session_test`, `format_test`, `event_rules_test`,
   `event_regions_test`, `running_event_test`, `leaderboard_rules_test`, `rank_viewmodel_test`,
-  `run_detail_test`, `sync_text_test`.
+  `run_detail_test`, `sync_text_test`, `prediction_test`, `home_stats_test`, `home_viewmodel_test`, `home_format_test`,
+  `progress_chart_test`.
 
 ## 6. Firestore (NoSQL; the ERD is a logical model)
 ```
