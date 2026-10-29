@@ -154,4 +154,74 @@ void main() {
       expect(p.y, 30);
     });
   });
+
+  group('peninsula cluster', () {
+    test('only Sabah and Sarawak are not peninsular', () {
+      final borneo =
+          eventRegions.where((r) => !isPeninsular(r)).map((r) => r.id);
+      expect(borneo.toSet(), {'sabah', 'sarawak'});
+      expect(eventRegions.where(isPeninsular).length, 10);
+    });
+
+    test('every peninsular pin lies inside the zoom box', () {
+      for (final r in eventRegions.where(isPeninsular)) {
+        expect(r.pin.x, inInclusiveRange(peninsulaBox.left, peninsulaBox.right),
+            reason: r.id);
+        expect(r.pin.y, inInclusiveRange(peninsulaBox.top, peninsulaBox.bottom),
+            reason: r.id);
+      }
+    });
+
+    test('peninsularCount sums peninsular regions only', () {
+      final counts = countByRegion([
+        ev('a', 'SGR'),
+        ev('b', 'KUL'),
+        ev('c', 'PNG'),
+        ev('d', 'SBH'),
+        ev('e', 'SWK'),
+      ]);
+      expect(peninsularCount(counts), 3);
+      expect(peninsularCount(const {}), 0);
+    });
+
+    test('cluster shows only below the threshold scale', () {
+      expect(showPeninsulaCluster(0.3), isTrue);
+      expect(showPeninsulaCluster(clusterBelowScale), isFalse);
+      expect(showPeninsulaCluster(2.2), isFalse);
+    });
+
+    // Real phone numbers: 360 dp wide, about 366 dp of map above the sheet
+    // (this was 411 x 500 once, which hid a bug on the student's phone).
+    test('the whole-country view is clustered on a phone', () {
+      final rest =
+          fitMapView(viewWidth: 360, viewHeight: 366, padding: 24);
+      expect(showPeninsulaCluster(rest.scale), isTrue);
+    });
+
+    test('zooming to the peninsula un-clusters it on a phone', () {
+      final fit = fitMapBox(peninsulaBox,
+          viewWidth: 360, viewHeight: 366, padding: 24);
+      expect(showPeninsulaCluster(fit.scale), isFalse);
+    });
+  });
+
+  group('fitMapBox', () {
+    test('centres the box in the view', () {
+      const box = MapBox(100, 50, 300, 150); // 200 x 100
+      final fit = fitMapBox(box, viewWidth: 400, viewHeight: 400);
+      expect(fit.scale, 2); // limited by width: 400 / 200
+      // Box centre (200, 100) in image px lands on the view centre.
+      expect(fit.left + 200 * fit.scale, closeTo(200, 1e-9));
+      expect(fit.top + 100 * fit.scale, closeTo(200, 1e-9));
+    });
+
+    test('the whole image as a box matches fitMapView', () {
+      const whole = MapBox(0, 0, mapImageWidth, mapImageHeight);
+      final a = fitMapBox(whole, viewWidth: 400, viewHeight: 300, padding: 12);
+      final b = fitMapView(viewWidth: 400, viewHeight: 300, padding: 12);
+      expect(a.scale, closeTo(b.scale, 1e-9));
+      expect(a.left, closeTo(b.left, 1e-9));
+      expect(a.top, closeTo(b.top, 1e-9));
+    });
+  });
 }

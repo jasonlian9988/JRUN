@@ -21,6 +21,11 @@ const _sheetFull = 0.95;
 const _sheetAnimDuration = Duration(milliseconds: 260);
 const _sheetAnimCurve = Curves.easeOutCubic;
 
+/// Labels drawn over the map stay at 10px: the pin positions were laid out
+/// for that size and larger pills overlap their neighbours.
+TextStyle get _mapLabel =>
+    AppText.labelCaption.copyWith(fontSize: 10, height: 12 / 10);
+
 /// Events tab: a full-bleed pannable/zoomable map of Malaysia with one pin
 /// per region, and a draggable sheet on top of it that peeks at the current
 /// selection and expands to cover the map with the full event list.
@@ -86,22 +91,23 @@ class _MapViewState extends State<_MapView> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
           child: Row(
             children: [
+              Expanded(
+                child: Text(
+                  'Events',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppText.headlineLg,
+                ),
+              ),
               CircleIconButton(
                 icon: Icons.tune,
                 tooltip: 'Choose a state',
                 onPressed: () => showRegionSheet(context, vm),
               ),
-              Expanded(
-                child: Text(
-                  'Discover Events',
-                  textAlign: TextAlign.center,
-                  style: AppText.headlineSm
-                      .copyWith(color: AppColors.primaryDark),
-                ),
-              ),
+              const SizedBox(width: 8),
               CircleIconButton(
                 icon: Icons.view_list_outlined,
                 tooltip: 'All events',
@@ -227,6 +233,11 @@ class _MapPanelState extends State<_MapPanel>
     _zoomController.forward(from: 0);
   }
 
+  /// On-screen scale of the map (screen px per image px). Read from the x
+  /// axis: `getMaxScaleOnAxis()` would also count the z axis, which is
+  /// always 1, and then never drop below 1.
+  static double _scaleOf(Matrix4 m) => m.entry(0, 0);
+
   /// Manual escape hatch: `InteractiveViewer`'s own pan/zoom boundary
   /// clamping is tracked internally and assumes every change comes from its
   /// own gestures. Jumping `_controller.value` programmatically (for the
@@ -246,12 +257,28 @@ class _MapPanelState extends State<_MapPanel>
     final rest = _restMatrix;
     if (rest == null) return true;
     final current = _controller.value;
-    if ((current.getMaxScaleOnAxis() - rest.getMaxScaleOnAxis()).abs() > 0.02) {
+    if ((_scaleOf(current) - _scaleOf(rest)).abs() > 0.02) {
       return false;
     }
     final t = current.getTranslation();
     final restT = rest.getTranslation();
     return (t.x - restT.x).abs() <= 20 && (t.y - restT.y).abs() <= 20;
+  }
+
+  /// Tapping the "Peninsular Malaysia" cluster zooms far enough in for the
+  /// individual region pins to appear (see `clusterBelowScale`).
+  void _zoomToPeninsula() {
+    if (_lastBodyWidth <= 0 || _lastBodyHeight <= 0) return;
+    final fit = fitMapBox(
+      peninsulaBox,
+      viewWidth: _lastBodyWidth,
+      viewHeight: _lastBodyHeight * (1 - _sheetExtent),
+      padding: 24,
+    );
+    _animateMatrixTo(
+      Matrix4.diagonal3Values(fit.scale, fit.scale, 1)
+        ..setTranslationRaw(fit.left, fit.top, 0),
+    );
   }
 
   /// The map zooms into the selected region's pin only while the sheet is
@@ -376,30 +403,48 @@ class _MapPanelState extends State<_MapPanel>
                     return Offset(clamped.x, clamped.y);
                   }
 
+                  final clustered =
+                      showPeninsulaCluster(_scaleOf(_controller.value));
+                  final selected = vm.selectedRegion;
+
                   return Stack(
                     children: [
-                      for (final label in seaLabels)
+                      for (final label
+                          in clustered ? [seaLabelCentre] : seaLabels)
                         _pinned(
                           at(label),
                           Text(
                             'SOUTH CHINA SEA',
-                            style: AppText.labelCaption.copyWith(
+                            style: _mapLabel.copyWith(
                               letterSpacing: 2.2,
                               color: AppColors.mutedSoft,
                             ),
                           ),
                         ),
-                      if (showPins)
+                      if (showPins) ...[
                         for (final r in eventRegions)
+                          if (!clustered || !isPeninsular(r))
+                            _pinned(
+                              at(r.pin),
+                              _RegionPin(
+                                name: r.name,
+                                count: vm.counts[r.id] ?? 0,
+                                selected: selectedId == r.id,
+                                onTap: () => widget.onPinTap(r.id),
+                              ),
+                            ),
+                        if (clustered)
                           _pinned(
-                            at(r.pin),
+                            at(peninsulaClusterPin),
                             _RegionPin(
-                              region: r,
-                              count: vm.counts[r.id] ?? 0,
-                              selected: selectedId == r.id,
-                              onTap: () => widget.onPinTap(r.id),
+                              name: 'Peninsular Malaysia',
+                              count: peninsularCount(vm.counts),
+                              selected:
+                                  selected != null && isPeninsular(selected),
+                              onTap: _zoomToPeninsula,
                             ),
                           ),
+                      ],
                     ],
                   );
                 },
@@ -461,13 +506,13 @@ class _DotsPainter extends CustomPainter {
 /// region has no events (still tappable, to see the empty state).
 class _RegionPin extends StatelessWidget {
   const _RegionPin({
-    required this.region,
+    required this.name,
     required this.count,
     required this.selected,
     required this.onTap,
   });
 
-  final EventRegion region;
+  final String name;
   final int count;
   final bool selected;
   final VoidCallback onTap;
@@ -482,8 +527,8 @@ class _RegionPin extends StatelessWidget {
         boxShadow: AppShadows.card,
       ),
       child: Text(
-        region.name,
-        style: AppText.labelCaption.copyWith(
+        name,
+        style: _mapLabel.copyWith(
           color: selected ? AppColors.primaryDark : AppColors.muted,
           fontWeight: FontWeight.w700,
         ),
@@ -515,7 +560,7 @@ class _RegionPin extends StatelessWidget {
       );
     }
 
-    final text = '$count ${count == 1 ? 'Event' : 'Events'}';
+    final text = '$count ${count == 1 ? 'event' : 'events'}';
     return GestureDetector(
       onTap: onTap,
       behavior: HitTestBehavior.opaque,
@@ -552,7 +597,7 @@ class _RegionPin extends StatelessWidget {
                   const SizedBox(width: 4),
                   Text(
                     text,
-                    style: AppText.labelCaption.copyWith(
+                    style: _mapLabel.copyWith(
                       color: selected ? Colors.white : AppColors.primaryDark,
                       fontWeight: FontWeight.w700,
                     ),
@@ -665,23 +710,31 @@ class _SheetBody extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(width: 6),
-                    Flexible(
-                      child: Text(
-                        title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppText.headlineSm.copyWith(fontSize: 13),
+                    // Title + count take all the free space (a Flexible next
+                    // to a Spacer would only get half of it).
+                    Expanded(
+                      child: Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppText.headlineSm.copyWith(fontSize: 14),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            '•  $count ${count == 1 ? 'event' : 'events'}',
+                            style: AppText.labelCaption.copyWith(
+                              color: AppColors.primaryDark,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                    const SizedBox(width: 6),
-                    Text(
-                      '•  $count ${count == 1 ? 'event' : 'events'}',
-                      style: AppText.labelCaption.copyWith(
-                        color: AppColors.primaryDark,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const Spacer(),
+                    const SizedBox(width: 8),
                     GestureDetector(
                       onTap: () => sheet.animateTo(
                         _sheetFull,

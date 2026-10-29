@@ -186,6 +186,71 @@ MapFit fitMapView({
   return MapFit(scale, left, top);
 }
 
+// --- Zoomed-out clustering ---------------------------------------------------
+// With the whole country in view the ten Peninsular regions sit within about
+// 150 screen px, so their pins overlap. Below [clusterBelowScale] they are
+// drawn as one "Peninsular Malaysia" pin; tapping it zooms to [peninsulaBox].
+
+/// Map scale (screen px per image px) below which the Peninsula is clustered.
+/// Between the whole-country view (about 0.25-0.35 on a phone) and the
+/// "fit the Peninsula" view (about 0.8, limited by the height left above the
+/// events sheet).
+const double clusterBelowScale = 0.6;
+
+const Set<String> borneoRegionIds = {'sabah', 'sarawak'};
+
+bool isPeninsular(EventRegion region) => !borneoRegionIds.contains(region.id);
+
+bool showPeninsulaCluster(double scale) => scale < clusterBelowScale;
+
+/// Where the cluster pin sits (image pixels, roughly the Peninsula's middle).
+const MapPoint peninsulaClusterPin = MapPoint(170, 260);
+
+/// One sea caption, between the two landmasses, used while clustered (the
+/// two captions of [seaLabels] overlap at that scale).
+const MapPoint seaLabelCentre = MapPoint(490, 80);
+
+/// Number of events in all Peninsular regions together.
+int peninsularCount(Map<String, int> counts) {
+  var total = 0;
+  for (final r in eventRegions) {
+    if (isPeninsular(r)) total += counts[r.id] ?? 0;
+  }
+  return total;
+}
+
+/// A rectangle in image pixels.
+class MapBox {
+  const MapBox(this.left, this.top, this.right, this.bottom);
+  final double left;
+  final double top;
+  final double right;
+  final double bottom;
+  double get width => right - left;
+  double get height => bottom - top;
+}
+
+/// The Peninsula with a little sea around it.
+const MapBox peninsulaBox = MapBox(30, 70, 320, 460);
+
+/// Like [fitMapView], but fits [box] (part of the image) into the view.
+/// [MapFit.left] / [MapFit.top] are still where the image's top-left corner
+/// ends up, so the result can be used as the same kind of transform.
+MapFit fitMapBox(
+  MapBox box, {
+  required double viewWidth,
+  required double viewHeight,
+  double padding = 0,
+}) {
+  final availableWidth = math.max(0.0, viewWidth - padding * 2);
+  final availableHeight = math.max(0.0, viewHeight - padding * 2);
+  final scale =
+      math.min(availableWidth / box.width, availableHeight / box.height);
+  final left = (viewWidth - box.width * scale) / 2 - box.left * scale;
+  final top = (viewHeight - box.height * scale) / 2 - box.top * scale;
+  return MapFit(scale, left, top);
+}
+
 /// Moves [p] the minimum distance needed to lie at least [padding] from
 /// every edge of a `width` x `height` box. Used to keep a map pin's
 /// on-screen marker inside the part of the map that is not covered by the
