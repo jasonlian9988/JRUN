@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
+import '../domain/geo_utils.dart';
 import '../models/user_profile.dart';
 
 class UserRepository {
@@ -32,5 +35,22 @@ class UserRepository {
     await _ref(p.uid)
         .set(data, SetOptions(merge: true))
         .timeout(const Duration(seconds: 8), onTimeout: () {});
+  }
+
+  /// The leaderboard shows the name stored in the entry, which is copied
+  /// there when a run is saved. After a rename, update this week's entry too.
+  ///
+  /// Only an existing entry is updated: `update` fails with "not-found" when
+  /// the runner has no run this week yet, which is fine and ignored. Not
+  /// awaited, because an offline write never completes (it syncs later).
+  /// Earlier weeks are not shown anywhere, so they are left alone.
+  void syncLeaderboardName(String uid, String displayName, {DateTime? now}) {
+    final weekId = weekIdFor(now ?? DateTime.now());
+    unawaited(_db
+        .collection('leaderboards')
+        .doc(weekId)
+        .collection('entries')
+        .doc(uid)
+        .update({'displayName': displayName}).catchError((_) {}));
   }
 }

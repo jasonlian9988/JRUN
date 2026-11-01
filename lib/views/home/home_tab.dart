@@ -8,11 +8,13 @@ import '../../utils/home_format.dart';
 import '../../utils/rank_format.dart';
 import '../../viewmodels/home_viewmodel.dart';
 import '../../viewmodels/profile_store.dart';
+import '../../domain/weekly_goal.dart';
 import '../../widgets/auth_widgets.dart';
 import '../../widgets/run_row.dart';
 import '../../widgets/stat_value.dart';
 import '../history/activity_detail_screen.dart';
 import '../history/history_screen.dart';
+import '../profile/edit_profile_flow.dart';
 import 'progress_section.dart';
 
 /// Home tab: this week, race predictions, recent runs, progress chart.
@@ -126,6 +128,7 @@ class _WeekSection extends StatelessWidget {
     final vm = context.watch<HomeViewModel>();
     final w = vm.weekStats;
     final pace = w.avgPaceSecPerKm;
+    final goalKm = context.watch<ProfileStore>().profile.weeklyGoalKm;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -140,7 +143,9 @@ class _WeekSection extends StatelessWidget {
           unit: 'km',
           unitStyle: AppText.number(24, color: AppColors.muted),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 8),
+        _GoalRow(weekKm: w.totalKm, goalKm: goalKm),
+        const SizedBox(height: 4),
         _hairline,
         IntrinsicHeight(
           child: Row(
@@ -196,6 +201,82 @@ class _WeekSection extends StatelessWidget {
 }
 
 TextStyle get _statValue => AppText.number(30);
+
+/// Weekly goal under the week distance: progress bar and "12.4 / 20 km",
+/// "Goal reached" (sage), or a link to set one.
+class _GoalRow extends StatelessWidget {
+  const _GoalRow({required this.weekKm, required this.goalKm});
+
+  final double weekKm;
+  final double? goalKm;
+
+  @override
+  Widget build(BuildContext context) {
+    final goal = goalKm;
+    if (goal == null) {
+      return InkWell(
+        onTap: () => openEditProfile(context),
+        borderRadius: BorderRadius.circular(8),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 10),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text('Set a weekly goal', style: AppText.link),
+              const SizedBox(width: 2),
+              const Icon(Icons.chevron_right,
+                  size: 18, color: AppColors.primaryDark),
+            ],
+          ),
+        ),
+      );
+    }
+
+    final p = goalProgress(weekKm, goal);
+    final color = p.reached ? AppColors.secondary : AppColors.primary;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        ClipRRect(
+          borderRadius: BorderRadius.circular(999),
+          child: Stack(
+            children: [
+              Container(height: 6, color: AppColors.hairline),
+              FractionallySizedBox(
+                widthFactor: p.fraction,
+                child: Container(height: 6, color: color),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 6),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (p.reached) ...[
+                const Icon(Icons.check_circle,
+                    size: 16, color: AppColors.secondary),
+                const SizedBox(width: 4),
+              ],
+              Text(
+                goalProgressLabel(weekKm, goal),
+                maxLines: 1,
+                softWrap: false,
+                style: AppText.bodySm.copyWith(
+                  color: p.reached ? AppColors.secondary : AppColors.muted,
+                  fontWeight: p.reached ? FontWeight.w600 : FontWeight.w400,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
 
 class _Stat extends StatelessWidget {
   const _Stat({required this.label, required this.child, this.first = false});

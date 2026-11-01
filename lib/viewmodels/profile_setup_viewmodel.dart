@@ -16,11 +16,13 @@ class ProfileSetupViewModel extends ChangeNotifier {
 
   /// Returns the saved profile, or null if saving failed.
   /// Pass [base] when editing so createdAt and the counters are preserved.
+  /// A null [weeklyGoalKm] (like null age/height/weight) removes the value.
   Future<UserProfile?> save({
     required String displayName,
     int? age,
     double? heightCm,
     double? weightKg,
+    double? weeklyGoalKm,
     UserProfile? base,
   }) async {
     _isSaving = true;
@@ -33,11 +35,14 @@ class ProfileSetupViewModel extends ChangeNotifier {
         age: age,
         heightCm: heightCm,
         weightKg: weightKg,
+        weeklyGoalKm: weeklyGoalKm,
         totalDistanceKm: base?.totalDistanceKm ?? 0,
         runCount: base?.runCount ?? 0,
         createdAt: base?.createdAt,
       );
       await _repo.saveProfile(profile);
+      // Saving an edit also fixes an entry that still has an old name.
+      if (base != null) _repo.syncLeaderboardName(_uid, profile.displayName);
       return profile;
     } on FirebaseException catch (e) {
       _errorMessage = e.code == 'permission-denied'

@@ -112,6 +112,13 @@ View (widgets) -> ViewModel (ChangeNotifier) -> Repository / Service -> Firestor
   `views/home/progress_section.dart` (Week|Month toggle, metric chips, fl_chart `BarChart` / `LineChart`),
   `views/home/home_tab.dart` (wired into `main_shell.dart` 29 Oct). Run titles are the derived
   "Morning/Afternoon/Evening/Night run" (`activityTitle`); route naming does not exist.
+- Weekly goal: `domain/weekly_goal.dart` (`parseWeeklyGoal` -> cleared / valid / invalid(message), `goalProgress`, limits 1-200 km,
+  one decimal place), `UserProfile.weeklyGoalKm` (null = no goal; unusable stored values are ignored; clearing writes
+  `FieldValue.delete()`), field in the profile form (first-run setup and Edit profile), `views/profile/edit_profile_flow.dart`
+  (`openEditProfile`, also used by Home), progress row in `home_tab.dart` (`_GoalRow`), `goalProgressLabel` in `utils/home_format.dart`.
+  `ProfileStore.addRun` must copy every profile field (it once dropped the goal).
+- Display name on the leaderboard: the entry copies `displayName` when a run is saved, so `UserRepository.syncLeaderboardName`
+  updates this week's entry after every profile edit (fire-and-forget, ignores "not-found"). Earlier weeks are not updated.
 - Logout guard: `repositories/pending_sync_repository.dart` (counts runs still waiting to sync; local cache only, works offline),
   `views/profile/logout_flow.dart` (`confirmLogout`: warns "N runs have not been synced yet" before logging out), `utils/sync_text.dart`.
 - `tool/seed_events/`: Node + firebase-admin script that validates and writes events JSON
@@ -119,11 +126,11 @@ View (widgets) -> ViewModel (ChangeNotifier) -> Repository / Service -> Firestor
 - Tests in `test/`: `geo_utils_test`, `run_session_test`, `format_test`, `event_rules_test`,
   `event_regions_test`, `running_event_test`, `leaderboard_rules_test`, `rank_viewmodel_test`,
   `run_detail_test`, `sync_text_test`, `prediction_test`, `home_stats_test`, `home_viewmodel_test`, `home_format_test`,
-  `progress_chart_test`.
+  `progress_chart_test`, `weekly_goal_test`, `user_profile_test`.
 
 ## 6. Firestore (NoSQL; the ERD is a logical model)
 ```
-users/{uid}                          displayName, age?, heightCm?, weightKg?, totalDistanceKm, runCount, createdAt, updatedAt
+users/{uid}                          displayName, age?, heightCm?, weightKg?, weeklyGoalKm?, totalDistanceKm, runCount, createdAt, updatedAt
 users/{uid}/activities/{id}          startedAt, endedAt, durationSeconds (moving), distanceKm, route: [GeoPoint],
                                      weekId ("2026-W43"), splitSeconds: [int] (per full km), maxGapSeconds, createdAt
 leaderboards/{weekId}/entries/{uid}  displayName, totalDistanceKm, updatedAt   (rank is NOT stored)
@@ -190,7 +197,7 @@ several mock-ups contain features that do NOT exist and must not be built (see s
 
 ## 8. Scope decisions
 Weekly challenges (server-defined, same task for everyone) are removed: not possible on Spark without Cloud Functions.
-Decided 28 Oct: a **personal weekly distance goal** (optional `users.weeklyGoalKm`, set in Profile, progress on Home) and a
+Decided 28 Oct: a **personal weekly distance goal** (optional `users.weeklyGoalKm`, set in Edit profile, progress on Home; implemented 1 Nov, device test passed) and a
 **daily-run streak** (derived on device from activities, Malaysia dates; shown in the Home statistics) are planned, in that order,
 after prediction and charts. **Badges**: decision gate 9 Nov (only if prediction and charts already work); derived on device,
 not stored. Always call it a "weekly goal", never a "challenge".

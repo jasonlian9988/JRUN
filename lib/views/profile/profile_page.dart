@@ -2,40 +2,18 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../models/user_profile.dart';
-import '../../repositories/user_repository.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_text.dart';
 import '../../widgets/stat_value.dart';
-import '../../viewmodels/profile_setup_viewmodel.dart';
 import '../../viewmodels/profile_store.dart';
 import '../history/history_screen.dart';
 import 'logout_flow.dart';
-import 'profile_setup_screen.dart';
+import 'edit_profile_flow.dart';
 import 'reset_password_screen.dart';
 
 /// Profile tab: identity, lifetime totals, runner stats and account actions.
 class ProfilePage extends StatelessWidget {
   const ProfilePage({super.key});
-
-  void _openEdit(BuildContext context, ProfileStore store) {
-    final profile = store.profile;
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (routeContext) => ChangeNotifierProvider<ProfileSetupViewModel>(
-          create: (c) =>
-              ProfileSetupViewModel(c.read<UserRepository>(), profile.uid),
-          child: ProfileSetupScreen(
-            isEdit: true,
-            initial: profile,
-            onSaved: (saved) {
-              store.update(saved);
-              Navigator.of(routeContext).pop();
-            },
-          ),
-        ),
-      ),
-    );
-  }
 
   void _openReset(BuildContext context, String email) {
     Navigator.of(context).push(
@@ -60,7 +38,7 @@ class ProfilePage extends StatelessWidget {
         const SizedBox(height: 20),
         _RunnerStats(
           profile: profile,
-          onEdit: () => _openEdit(context, store),
+          onEdit: () => openEditProfile(context),
         ),
         const SizedBox(height: 20),
         _ActionList(
@@ -69,7 +47,7 @@ class ProfilePage extends StatelessWidget {
               builder: (_) => HistoryScreen(uid: profile.uid),
             ),
           ),
-          onEdit: () => _openEdit(context, store),
+          onEdit: () => openEditProfile(context),
           onReset: () => _openReset(context, email),
         ),
         const SizedBox(height: 8),

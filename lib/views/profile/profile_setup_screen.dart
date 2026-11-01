@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+import '../../domain/weekly_goal.dart';
 import '../../models/user_profile.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_text.dart';
@@ -9,7 +10,8 @@ import '../../viewmodels/profile_setup_viewmodel.dart';
 import '../../widgets/auth_widgets.dart';
 
 /// Shown once after registration, until users/{uid} exists.
-/// Only the display name is required; age, height and weight are optional.
+/// Only the display name is required; age, height, weight and the weekly goal
+/// are optional.
 class ProfileSetupScreen extends StatefulWidget {
   const ProfileSetupScreen({
     super.key,
@@ -34,6 +36,8 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
   final _ageCtl = TextEditingController();
   final _heightCtl = TextEditingController();
   final _weightCtl = TextEditingController();
+  final _goalCtl = TextEditingController();
+  final _goalFormKey = GlobalKey<FormState>();
 
   bool _nameValid = false;
   bool _ageBad = false;
@@ -44,6 +48,10 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
   int? _age;
   double? _heightCm;
   double? _weightKg;
+  double? _weeklyGoalKm;
+
+  // Off until the first failed Save, so "12." is not flagged while typing.
+  AutovalidateMode _goalValidate = AutovalidateMode.disabled;
 
   @override
   void initState() {
@@ -55,6 +63,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
       if (p.age != null) _ageCtl.text = p.age.toString();
       if (p.heightCm != null) _heightCtl.text = _plain(p.heightCm!);
       if (p.weightKg != null) _weightCtl.text = _plain(p.weightKg!);
+      if (p.weeklyGoalKm != null) _goalCtl.text = _plain(p.weeklyGoalKm!);
     }
   }
 
@@ -67,6 +76,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
     _ageCtl.dispose();
     _heightCtl.dispose();
     _weightCtl.dispose();
+    _goalCtl.dispose();
     super.dispose();
   }
 
@@ -76,6 +86,25 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
     if (s.length > 20) return 'Use 20 characters or fewer.';
     if (s.contains('@')) return "Please don't use an email address.";
     return null;
+  }
+
+  String? _validateGoal(String? v) {
+    final r = parseWeeklyGoal(v ?? '');
+    return r is WeeklyGoalInvalid ? r.message : null;
+  }
+
+  /// Validates the weekly goal field and keeps its value (null = no goal).
+  bool _readGoal() {
+    final ok = _goalFormKey.currentState!.validate();
+    if (!ok) {
+      setState(() => _goalValidate = AutovalidateMode.onUserInteraction);
+      final ctx = _goalFormKey.currentContext;
+      if (ctx != null) Scrollable.ensureVisible(ctx);
+      return false;
+    }
+    final r = parseWeeklyGoal(_goalCtl.text);
+    _weeklyGoalKm = r is WeeklyGoalValid ? r.km : null;
+    return true;
   }
 
   /// Parses the optional stats. Empty is fine; out-of-range is an error.
@@ -132,7 +161,8 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
   Future<void> _submit() async {
     final nameOk = _formKey.currentState!.validate();
     final statsOk = _readStats();
-    if (!nameOk || !statsOk) return;
+    final goalOk = _readGoal();
+    if (!nameOk || !statsOk || !goalOk) return;
     FocusScope.of(context).unfocus();
 
     final profile = await context.read<ProfileSetupViewModel>().save(
@@ -140,6 +170,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
           age: _age,
           heightCm: _heightCm,
           weightKg: _weightKg,
+          weeklyGoalKm: _weeklyGoalKm,
           base: widget.initial,
         );
     if (profile != null && mounted) widget.onSaved(profile);
@@ -191,9 +222,9 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                     Text(
                       widget.isEdit
                           ? 'Update how you appear to other runners. '
-                              'Age, height and weight are optional.'
+                              'Everything except your name is optional.'
                           : 'Choose the name other runners will see. '
-                              'Age, height and weight are optional.',
+                              'Everything except your name is optional.',
                       style: AppText.bodyMuted,
                     ),
                     const SizedBox(height: 24),
@@ -316,6 +347,32 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                             ),
                           ),
                         ],
+                      ),
+                    ),
+                    const SizedBox(height: 24),
+                    Form(
+                      key: _goalFormKey,
+                      autovalidateMode: _goalValidate,
+                      child: AuthTextField(
+                        label: 'Weekly goal (km)',
+                        labelTrailing:
+                            Text('Optional', style: AppText.labelCaption),
+                        controller: _goalCtl,
+                        icon: Icons.flag_outlined,
+                        hint: '20',
+                        keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true),
+                        textInputAction: TextInputAction.done,
+                        inputFormatters: [LengthLimitingTextInputFormatter(8)],
+                        validator: _validateGoal,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      child: Text(
+                        'Optional. Your target distance per week (Mon-Sun).',
+                        style: AppText.bodySm,
                       ),
                     ),
                     const SizedBox(height: 16),

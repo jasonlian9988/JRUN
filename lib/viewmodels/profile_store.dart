@@ -24,6 +24,7 @@ class ProfileStore extends ChangeNotifier {
       age: p.age,
       heightCm: p.heightCm,
       weightKg: p.weightKg,
+      weeklyGoalKm: p.weeklyGoalKm,
       totalDistanceKm: p.totalDistanceKm + distanceKm,
       runCount: p.runCount + 1,
       createdAt: p.createdAt,

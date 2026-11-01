@@ -79,4 +79,33 @@ void main() {
           'Last 30 days \u00B7 0 runs');
     });
   });
+
+  group('weekly goal label', () {
+    test('goalKmText drops a trailing .0', () {
+      expect(goalKmText(20), '20');
+      expect(goalKmText(12.5), '12.5');
+      expect(goalKmText(200), '200');
+    });
+
+    test('shows progress towards the goal', () {
+      expect(goalProgressLabel(12.4, 20), '12.4 / 20 km');
+      expect(goalProgressLabel(0, 12.5), '0.0 / 12.5 km');
+    });
+
+    test('reached at exactly the goal and above it', () {
+      expect(goalProgressLabel(20, 20), 'Goal reached');
+      expect(goalProgressLabel(35.5, 20), 'Goal reached');
+    });
+
+    test('just below the goal never rounds up to the goal', () {
+      expect(goalProgressLabel(19.96, 20), '19.9 / 20 km');
+      expect(goalProgressLabel(19.99, 20), '19.9 / 20 km');
+      expect(goalProgressLabel(19.94, 20), '19.9 / 20 km');
+    });
+
+    test('a bad week total counts as 0', () {
+      expect(goalProgressLabel(double.nan, 20), '0.0 / 20 km');
+      expect(goalProgressLabel(-1, 20), '0.0 / 20 km');
+    });
+  });
 }

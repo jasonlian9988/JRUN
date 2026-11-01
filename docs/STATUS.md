@@ -1,4 +1,4 @@
-# STATUS (as of 2026-10-29)
+# STATUS (as of 2026-11-01)
 
 ## Done
 - Environment, Firebase (Spark, Firestore Standard, asia-southeast1), GitHub (private, SSH).
@@ -34,6 +34,37 @@
   (`buildProgress`, axis helpers) with unit tests; widget in `views/home/progress_section.dart`. `flutter analyze` 0 errors,
   `flutter test` 191/191 (29 Oct; one test-only `num`/`double` literal fixed). **Verified on device 29 Oct.**
 
+- **Activity detail redesign (28 Oct)**: full-bleed map behind a draggable sheet (same mechanic as Events), flat stat
+  layout (Duration, Avg pace, Fastest split), per-km pace trend chart (`fl_chart`), Splits table with bars (normal = ink,
+  fastest = amber). **Verified on device 29 Oct.**
+- **Rank (Sprint 4)**: weekly leaderboard (top 50, own place pinned when outside it, empty-week and error states,
+  pull-to-refresh). **Verified on device 29 Oct** (student's report: "no problems"). Not individually confirmed, so do
+  not claim them in the report without checking: two accounts showing two rows, the outside-top-50 pinned card (needs
+  `leaderboardLimit` temporarily set to 1), the empty-week state, and that the Firestore rules allow `list` on
+  `leaderboards/{week}/entries`.
+- **Design unification (29 Oct)**: one look across the whole app. Barlow Condensed for page titles and numbers
+  (`AppText.number(size)`), Plus Jakarta Sans for everything else (Lexend removed), `AppColors.muted` darkened to
+  `#6B6158`, sentence-case labels, bar charts with ink bars and one amber highlight, flat sections on Home. Main-tab
+  titles share one style (`AppText.headlineLg`, top left); sub-pages with a back button use it too. Shared widgets:
+  `RunRow` (Home + Run history), `StatValue` (a number + unit that shrinks to fit instead of showing "6'..."). System
+  font scale is capped at 1.15 in `main.dart`. Events date chips are three equal-width pills. **Verified on device
+  29 Oct** (a second, narrower phone exposed truncated numbers; fixed with `StatValue`).
+- **Events map clustering (29 Oct)**: zoomed out, the 10 Peninsular pins merge into one "Peninsular Malaysia" pin with
+  the total count; tapping it zooms to the Peninsula and the region pins expand (`clusterBelowScale` 0.6,
+  `peninsulaBox`, `fitMapBox` in `domain/event_regions.dart`). Verified on device 29 Oct. Bug to remember: read the map
+  scale from `Matrix4.entry(0, 0)`, not `getMaxScaleOnAxis()` (z is always 1). `flutter analyze` 0 errors, `flutter test`
+  199/199.
+- **Weekly goal (1 Nov, student reported the on-device test passed)**: optional `users/{uid}.weeklyGoalKm` (km, 1-200, one
+  decimal), set in the profile form, both at first-run setup and in Edit profile ("Weekly goal (km)", empty removes it), shown on Home under the week distance as a
+  progress bar + "12.4 / 20 km", "Goal reached" in sage, or a "Set a weekly goal" link that opens Edit profile.
+  Pure logic in `domain/weekly_goal.dart` (`parseWeeklyGoal`, `goalProgress`), labels in `utils/home_format.dart`
+  (`goalProgressLabel`), shared `views/profile/edit_profile_flow.dart` (`openEditProfile`). Clearing writes
+  `FieldValue.delete()`. Firestore rules need no change (`users/{uid}` is owner read/write, no field whitelist).
+  Found on the way: `ProfileStore.addRun` rebuilt the profile without the goal, so it vanished after every run;
+  fixed and covered by a test. `flutter analyze` 0 errors, `flutter test` 226/226. Renaming in Edit profile now also
+  updates this week's leaderboard entry (`syncLeaderboardName`, found 1 Nov: the Rank tab kept the old name). The
+  individual checklist items were not reported one by one.
+
 ## Known problems (priority order)
 1. **Screen-off tracking: student re-tested on 28 Oct and reports no problems** (earlier it was unreliable on the
    realme C55). Still needed for the report: write down the `maxGapSeconds` values of those runs. History below:
@@ -52,7 +83,8 @@
    median-of-5 -8..+5.5 % (n=3, true distance itself uncertain by a few % on a track). The
    200 m tests unfairly penalised the smoothing lag (fixed by tail flush). Needs 1+ km tests.
 4. No in-app notification permission request (permission_handler removed).
-5. Fonts are fetched at runtime; bundle them before the testing phase.
+5. Fonts are fetched at runtime; bundle them before the testing phase. Only two are needed now: Barlow Condensed (w700)
+   and Plus Jakarta Sans (w400/500/600/700).
 6. Logging out with unsynced offline activities loses them (rules reject unauthenticated writes).
    Mitigated and verified on device 29 Oct: the user is now warned and must confirm "Log out
    anyway" (see "Done" above); the underlying loss itself is not fixable on Spark without a
@@ -69,33 +101,23 @@
    new accounts in a short time.
 
 ## Not built yet (planned)
-- **Activity detail redesign (28 Oct): full-bleed map behind a draggable sheet (same mechanic as
-  Events), flat/card-free stat layout, new pace trend chart (`fl_chart`, now a dependency).**
-  `flutter analyze` 0 errors, `flutter test` all pass (113/113, incl. 6 new `run_detail_test` cases);
-  not yet verified on device. To do: check the sheet peek/full extents on a real screen size, confirm
-  the pace chart renders and the touch tooltip works, confirm the map still fills the screen behind
-  the status bar / gesture nav correctly. Step counting was requested but intentionally NOT built
-  (not in the 21 FR rows, would need a new runtime permission — `permission_handler` already broke
-  the build once, see section 3 — and the student's own Strava reference screenshot doesn't show it
-  either); revisit only if the student decides it's worth the risk this late in the schedule.
-- **Rank (Sprint 4): code compiles clean (`flutter analyze` 0 errors) and unit tests pass (104/104,
-  28 Oct); not yet verified on device.** Tab is wired in `main_shell.dart`. To do: create a SECOND
-  verified account and run with both to see two rows; check that the Firestore rules allow `list`
-  (not only `get`) on `leaderboards/{week}/entries`; test the outside-top-50 pinned card (temporarily
-  lower `leaderboardLimit` to 1, then revert); test the empty-week state.
+- Step counting was requested for the activity detail screen but intentionally NOT built (not in the 21 FR rows, would
+  need a new runtime permission, and `permission_handler` already broke the build once, see AGENTS.md section 3; the
+  student's own Strava reference screenshot does not show it either). Revisit only if the student decides it is worth
+  the risk this late in the schedule.
 - **Prediction:** logic (`domain/prediction.dart`) and Home card are DONE (unit tests pass, card verified on device 29 Oct). Still to do:
   tune `shrinkageLambda` by leave-one-out on the student's own runs (needs varied-distance runs, e.g. 2/3/5 km) and record the timing for the NFR "< 3 s".
 - Offline behaviour tests; font bundling; test plan.
 
 ## Requirements coverage (report Table 3.1, 21 rows) - check before every demo
-| Module | Status 28 Oct |
+| Module | Status 29 Oct |
 |---|---|
 | User Management (4) | Done (register, login, reset password, edit age/height/weight) |
 | Running Tracking (5) | Done. Needs test evidence for offline save -> sync |
 | AI Performance Prediction (3) | Logic + Home card done (29 Oct, tests pass, card verified on device); lambda tuning and timing evidence still to do. **Report text does not match the implementation**: report says Linear Regression and >= 5 runs; plan is Riegel general estimate (>= 1 valid run of 2 km) + personal log-log regression with shrinkage (>= 5 valid runs, see "Prediction spec"). Rewrite these 3 rows + ML chapter, tell the supervisor on 13 Nov |
 | Progress Visualization (3) | History + details done (detail screen now also has a per-km pace trend chart, **which is not** the weekly/monthly chart the FR asks for). Home done and verified (this week, streak, prediction, recent runs). Weekly/monthly chart (Week | Month x Distance | Pace | Runs) done and verified on device 29 Oct; Month = last 30 days |
-| Event Discovery (4) | Done (date filter = 30/90-day ranges). Map zoom/recentre verified on device 28 Oct |
-| Leaderboard (2) | Code compiles clean, unit tests pass (104/104); needs 2nd account for device verification |
+| Event Discovery (4) | Done (date filter = 30/90-day ranges). Map zoom/recentre and Peninsular clustering verified on device 28-29 Oct |
+| Leaderboard (2) | Done, verified on device 29 Oct. Still collect test evidence with 2 accounts (two rows, own rank) for the test cases |
 NFR evidence still to collect: 2 s response, prediction < 3 s, "minimize data loss" (logout with unsynced runs, killed process).
 Marking rubric (Working system, 50 marks, 5 criteria scored 1-10): Completeness & Appropriateness; Accuracy; UX Design;
 Programming Logic & Validation (errors handled well); Programming Complexity / Use of New Knowledge.
@@ -125,10 +147,10 @@ Only 5 km and 10 km. Computed on the device, never stored. Pure functions in `do
 ## Schedule (revised 28 Oct)
 | Dates | Plan |
 |---|---|
-| 28 - 29 Oct | Verify Rank on phone with a 2nd account; logout warning for unsynced runs; try a RELEASE apk on the phone |
+| 28 - 29 Oct | Rank and activity detail verified; logout warning done; design unified. Still open: try a RELEASE apk on the phone |
 | 30 Oct - 1 Nov | Home statistics numbers (this week km, runs, daily streak); prediction pure functions + unit tests (Riegel + log-log fit with shrinkage toward 1.06, spec in "Prediction spec") |
 | 2 - 5 Nov | Weekly/monthly chart: done 29 Oct (ahead of plan) |
-| 6 - 9 Nov | Prediction card on Home with explanation panel; font bundling; fix FR/ML text in report; then weekly goal (Profile field + Home progress). **9 Nov gate: badges only if prediction and charts work** |
+| 6 - 9 Nov | Font bundling; fix FR/ML text in report; weekly goal: code done 1 Nov (ahead of plan), device test pending. **9 Nov gate: badges only if prediction and charts work** |
 | 10 - 12 Nov | Test plan + test cases (traceability to FR), demo accounts and seeded data, demo script |
 | 13 Nov (Fri) | **System Preview** + test plan due. Feature freeze |
 | 14 - 15 Nov (weekend) | Usability test with 5-8 people (release apk) |

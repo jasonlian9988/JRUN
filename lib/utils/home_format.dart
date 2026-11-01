@@ -1,5 +1,6 @@
 import '../domain/prediction.dart';
 import '../domain/progress_chart.dart';
+import '../domain/weekly_goal.dart';
 import 'format.dart';
 
 const _weekdaysLong = [
@@ -54,4 +55,18 @@ String progressSummary(ProgressSeries series, ProgressMetric metric) {
       value = pace == null ? 'no pace yet' : 'avg ${formatPace(pace)} /km';
   }
   return '$period \u00B7 $value';
+}
+
+/// "20", "12.5": a goal without a trailing ".0".
+String goalKmText(double km) =>
+    km == km.roundToDouble() ? km.toInt().toString() : km.toStringAsFixed(1);
+
+/// Label under the week distance: "12.4 / 20 km", or "Goal reached".
+String goalProgressLabel(double weekKm, double goalKm) {
+  if (goalProgress(weekKm, goalKm).reached) return 'Goal reached';
+  final week = weekKm.isFinite && weekKm > 0 ? weekKm : 0.0;
+  // 19.96 / 20 must not read "20.0 / 20 km" while the goal is not reached.
+  final rounded = double.parse(week.toStringAsFixed(1));
+  final shown = rounded >= goalKm ? (week * 10).floorToDouble() / 10 : rounded;
+  return '${shown.toStringAsFixed(1)} / ${goalKmText(goalKm)} km';
 }
