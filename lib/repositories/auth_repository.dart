@@ -10,14 +10,19 @@ class AuthRepository {
 
   String? getCurrentUserId() => _auth.currentUser?.uid;
 
-  Future<void> register(String email, String password) async {
+  /// Creates the account and asks Firebase to send the verification email.
+  /// Returns false when that email could not be requested (rate limit,
+  /// offline, ...): the account still exists and the verify-email screen
+  /// says so and offers "Resend email".
+  Future<bool> register(String email, String password) async {
     final cred = await _auth.createUserWithEmailAndPassword(
         email: email.trim(), password: password);
-    // If sending fails (e.g. offline) the account still exists; the
-    // verify-email screen offers a "Resend" button.
     try {
       await cred.user?.sendEmailVerification();
-    } catch (_) {}
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 
   Future<void> login(String email, String password) async {

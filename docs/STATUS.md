@@ -61,6 +61,12 @@
 8. Confirmed 26 Oct: `flutter analyze` and `flutter test` pass for the splits package and
    `AppConfig.userAgentPackageName` is set to the real applicationId. Still unconfirmed: whether the
    Firestore docs from a real run look right.
+9. **Verification email not received / "Too many attempts" on Resend (1 Nov)**: Firebase rate-limits sending
+   (`too-many-requests`), which the app cannot lift. Cause of the confusing screen: `register()` swallowed a failed
+   first send and the verify screen still said "We sent a verification link". Now the screen says when the email was not
+   sent, and Resend waits 60 s after a rate-limit error (30 s after a success). Student reported the on-device test as
+   passed on 1 Nov. For the demo and the usability test, create and verify the accounts beforehand; do not register many
+   new accounts in a short time.
 
 ## Not built yet (planned)
 - **Activity detail redesign (28 Oct): full-bleed map behind a draggable sheet (same mechanic as

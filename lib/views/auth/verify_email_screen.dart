@@ -64,14 +64,25 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen>
     }
   }
 
+  /// 30 s after a sent email. Longer after a rate-limit error, so that
+  /// pressing the button again and again does not keep the block alive.
+  static const _rateLimitedCooldownSeconds = 60;
+
   Future<void> _resend() async {
     if (_cooldown > 0) return;
-    final ok = await context.read<AuthViewModel>().resendVerification();
-    if (!ok || !mounted) return;
-    setState(() {
-      _cooldown = _cooldownSeconds;
-      _notVerifiedYet = false;
-    });
+    final vm = context.read<AuthViewModel>();
+    final ok = await vm.resendVerification();
+    if (!mounted) return;
+    setState(() => _notVerifiedYet = false);
+    if (ok) {
+      _startCooldown(_cooldownSeconds);
+    } else if (vm.rateLimited) {
+      _startCooldown(_rateLimitedCooldownSeconds);
+    }
+  }
+
+  void _startCooldown(int seconds) {
+    setState(() => _cooldown = seconds);
     _timer?.cancel();
     _timer = Timer.periodic(const Duration(seconds: 1), (t) {
       if (!mounted) {
@@ -121,8 +132,12 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen>
                         textAlign: TextAlign.center,
                         style: AppText.headlineLg),
                     const SizedBox(height: 8),
-                    Text('We sent a verification link to',
-                        textAlign: TextAlign.center, style: AppText.bodyMuted),
+                    Text(
+                        vm.verificationSendFailed
+                            ? "We couldn't send a verification link to"
+                            : 'We sent a verification link to',
+                        textAlign: TextAlign.center,
+                        style: AppText.bodyMuted),
                     const SizedBox(height: 2),
                     Text(
                       widget.email,
@@ -136,6 +151,17 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen>
                       textAlign: TextAlign.center,
                       style: AppText.bodyMuted,
                     ),
+                    if (vm.verificationSendFailed && vm.errorMessage == null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 12),
+                        child: Text(
+                          'The email could not be sent just now. Wait a '
+                          'minute, then tap Resend email.',
+                          textAlign: TextAlign.center,
+                          style: AppText.bodyMd
+                              .copyWith(color: AppColors.error),
+                        ),
+                      ),
                     if (_notVerifiedYet && vm.errorMessage == null)
                       Padding(
                         padding: const EdgeInsets.only(top: 12),

@@ -8,18 +8,32 @@ class AuthViewModel extends ChangeNotifier {
 
   bool _isLoading = false;
   String? _errorMessage;
+  String? _errorCode;
+  bool _verificationSendFailed = false;
   bool get isLoading => _isLoading;
   String? get errorMessage => _errorMessage;
+
+  /// True when the last request failed because Firebase is rate limiting
+  /// (the screen then makes the runner wait longer before trying again).
+  bool get rateLimited => _errorCode == 'too-many-requests';
+
+  /// True when the verification email requested at sign-up was not sent, so
+  /// the verify screen must not claim that it was.
+  bool get verificationSendFailed => _verificationSendFailed;
 
   Stream<User?> get authState => _repo.authStateChanges;
 
   Future<bool> login(String email, String password) =>
       _run(() => _repo.login(email, password));
-  Future<bool> register(String email, String password) =>
-      _run(() => _repo.register(email, password));
+  Future<bool> register(String email, String password) => _run(() async {
+        _verificationSendFailed = !await _repo.register(email, password);
+      });
   Future<bool> sendPasswordReset(String email) =>
       _run(() => _repo.sendPasswordReset(email));
-  Future<bool> resendVerification() => _run(_repo.sendVerificationEmail);
+  Future<bool> resendVerification() => _run(() async {
+        await _repo.sendVerificationEmail();
+        _verificationSendFailed = false;
+      });
 
   /// True when the email is verified. With [silent] the loading flag and
   /// error message are left alone (used when the app returns from the
@@ -48,7 +62,10 @@ class AuthViewModel extends ChangeNotifier {
     }
   }
 
-  Future<void> logout() => _repo.logout();
+  Future<void> logout() {
+    _verificationSendFailed = false;
+    return _repo.logout();
+  }
 
   void clearError() {
     if (_errorMessage == null) return;
@@ -59,11 +76,13 @@ class AuthViewModel extends ChangeNotifier {
   Future<bool> _run(Future<void> Function() action) async {
     _isLoading = true;
     _errorMessage = null;
+    _errorCode = null;
     notifyListeners();
     try {
       await action();
       return true;
     } on FirebaseAuthException catch (e) {
+      _errorCode = e.code;
       _errorMessage = _mapError(e.code);
       return false;
     } catch (_) {
