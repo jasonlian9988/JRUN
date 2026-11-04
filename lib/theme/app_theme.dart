@@ -3,8 +3,9 @@ import 'app_colors.dart';
 
 /// App-wide Material theme.
 ///
-/// Fonts (Lexend / Plus Jakarta Sans) are applied per text style in
-/// app_text.dart, so no global TextTheme override is needed here.
+/// Fonts (Barlow Condensed / Plus Jakarta Sans, bundled in assets/fonts/) are
+/// applied per text style in app_text.dart, so no global TextTheme override is
+/// needed here. Text without an AppText style falls back to the system font.
 class AppTheme {
   AppTheme._();
 

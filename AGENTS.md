@@ -54,7 +54,8 @@ almost no slack. Prefer the smallest change that works.
 Flutter (Dart 3), Provider (`ChangeNotifier` MVVM), `firebase_core`, `firebase_auth`,
 `cloud_firestore`, `geolocator` + `geolocator_android` (foreground service),
 `flutter_map` + `latlong2`, `url_launcher`, `fl_chart`, `google_fonts` (Barlow Condensed, Plus Jakarta Sans;
-fetched at runtime for now, must be bundled before testing phase because the app is used offline).
+bundled in `assets/fonts/` with runtime fetching switched off in `main.dart`, so text never needs the network; the 5 font files
+and 2 OFL licences are listed in `docs/FONTS.md`. Debug builds stop at start-up with "Missing bundled font files" if one is missing).
 
 ```
 flutter pub get
@@ -98,7 +99,8 @@ View (widgets) -> ViewModel (ChangeNotifier) -> Repository / Service -> Firestor
   `route_thumbnail.dart` (hand-drawn route preview, no tiles), `run_row.dart` (`RunRow`, flat run list row shared by
   Home and Run history), `stat_value.dart` (`StatValue`: number + unit that shrinks to fit instead of truncating;
   use it for every big number).
-- `theme/`: `AppColors`, `AppText`, `AppTheme`. `utils/`: `format.dart`, `validators.dart`.
+- `theme/`: `AppColors`, `AppText`, `AppTheme`, `app_fonts.dart` (`requiredFontFiles`, `missingFontFiles`, `verifyBundledFonts`;
+  a new font weight in `AppText` needs a file in `assets/fonts/`, a list entry and a row in `app_fonts_test`). `utils/`: `format.dart`, `validators.dart`.
 - Events: `domain/malaysia_states.dart` (16 state codes), `domain/event_rules.dart`,
   `domain/event_regions.dart` (map regions, pin positions, `fitMapView`),
   `models/running_event.dart`, `repositories/event_repository.dart`,
@@ -133,7 +135,7 @@ View (widgets) -> ViewModel (ChangeNotifier) -> Repository / Service -> Firestor
 - Tests in `test/`: `geo_utils_test`, `run_session_test`, `format_test`, `event_rules_test`,
   `event_regions_test`, `running_event_test`, `leaderboard_rules_test`, `rank_viewmodel_test`,
   `run_detail_test`, `sync_text_test`, `prediction_test`, `home_stats_test`, `home_viewmodel_test`, `home_format_test`,
-  `progress_chart_test`, `weekly_goal_test`, `user_profile_test`, `next_target_test`, `rank_list_card_test` (the only widget
+  `progress_chart_test`, `weekly_goal_test`, `user_profile_test`, `next_target_test`, `app_fonts_test`, `rank_list_card_test` (the only widget
   test: layout at 360 / 600 / 900 px with long Chinese and Malay names, row and hairline right edges, own-row inset,
   badge semantics).
 

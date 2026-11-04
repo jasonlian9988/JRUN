@@ -1,10 +1,12 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import 'firebase_options.dart';
 import 'repositories/auth_repository.dart';
 import 'repositories/user_repository.dart';
+import 'theme/app_fonts.dart';
 import 'theme/app_theme.dart';
 import 'viewmodels/auth_viewmodel.dart';
 import 'views/auth/login_screen.dart';
@@ -13,6 +15,10 @@ import 'views/profile/profile_gate.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // The fonts ship inside the app (assets/fonts/), so text never needs the
+  // network. Debug builds stop here if a font file is missing.
+  GoogleFonts.config.allowRuntimeFetching = false;
+  await verifyBundledFonts();
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   runApp(
     MultiProvider(

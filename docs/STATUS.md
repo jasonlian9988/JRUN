@@ -1,4 +1,4 @@
-# STATUS (as of 2026-11-04, checked against the code and `flutter test` 285/285)
+# STATUS (as of 2026-11-04, checked against the code and `flutter test` 294/294)
 
 Test devices: realme C55 (phone) and Xiaomi Pad 6 (tablet). Write down their Android versions for the report's test chapter.
 
@@ -59,7 +59,7 @@ Test devices: realme C55 (phone) and Xiaomi Pad 6 (tablet). Write down their And
   **Restyle (4 Nov, code done, NOT yet verified on device)**: the top list is one grouped white card with hairline dividers,
   solid gold/silver/bronze medal circles for rank values 1-3 (ties share a medal, `medalForRank`), amber bars for the leader
   and the runner and neutral bars for the rest, a skeleton card while loading, and the tab is capped at 600 px on tablets.
-  New `rank_list_card_test` (layout at 360/600/900 px, badge semantics); `flutter analyze` 0 errors, `flutter test` 285/285.
+  New `rank_list_card_test` (layout at 360/600/900 px, badge semantics); `flutter analyze` 0 errors, `flutter test` 294/294.
   White text on the bronze medal is about 4.4:1 (AA needs 4.5:1 for small text).
 - **Design unification (29 Oct)**: one look across the whole app. Barlow Condensed for page titles and numbers
   (`AppText.number(size)`), Plus Jakarta Sans for everything else (Lexend removed), `AppColors.muted` darkened to
@@ -102,8 +102,13 @@ Test devices: realme C55 (phone) and Xiaomi Pad 6 (tablet). Write down their And
    median-of-5 -8..+5.5 % (n=3, true distance itself uncertain by a few % on a track). The
    200 m tests unfairly penalised the smoothing lag (fixed by tail flush). Needs 1+ km tests.
 4. No in-app notification permission request (permission_handler removed).
-5. Fonts are fetched at runtime; bundle them before the testing phase. Only two are needed now: Barlow Condensed (w700)
-   and Plus Jakarta Sans (w400/500/600/700).
+5. **Fonts**: bundled 4 Nov. The 5 `.ttf` and 2 `OFL-*.txt` files are in `assets/fonts/` (valid TrueType headers, OFL texts present),
+   `main.dart` disables runtime fetching and `verifyBundledFonts` stops a debug build at start-up when a file is missing
+   (seen working once, before the files were added). After adding the files the debug build starts and the Activity detail
+   screenshot shows Barlow Condensed numbers and Plus Jakarta Sans text. **Not yet reported**: the offline check in
+   `docs/FONTS.md` (uninstall, install, log in, airplane mode, force-stop, open every screen on the realme C55 and the
+   Xiaomi Pad 6). google_fonts alone would only log one line and silently use the system font (google_fonts_base.dart:107-109,
+   179-201). Texts without an `AppText` style (two SnackBars, tooltips, the OSM attribution) stay in the system font.
 6. Logging out with unsynced offline activities loses them (rules reject unauthenticated writes).
    Mitigated and verified on device 29 Oct: the user is now warned and must confirm "Log out
    anyway" (see "Done" above); the underlying loss itself is not fixable on Spark without a
@@ -126,7 +131,7 @@ Test devices: realme C55 (phone) and Xiaomi Pad 6 (tablet). Write down their And
   the risk this late in the schedule.
 - **Prediction:** logic (`domain/prediction.dart`) and Home card are DONE (unit tests pass, card verified on device 29 Oct). Still to do:
   tune `shrinkageLambda` by leave-one-out on the student's own runs (needs varied-distance runs, e.g. 2/3/5 km) and record the timing for the NFR "< 3 s".
-- Offline behaviour tests; font bundling; try a RELEASE apk on the phone (open since 28 Oct); test plan and test cases
+- Offline behaviour tests; font files (Known problem 5); try a RELEASE apk on the phone (open since 28 Oct); test plan and test cases
   (10-12 Nov); badges decision (9 Nov gate); report text fixes (FR/ML rows, see "Documents that lag behind the code").
 - Clean-up before any demo or usability test: delete the fake entries `test-a` .. `test-d` in `leaderboards/2026-W45` (Firebase
   console) and put the runner's own W45 entry back to the real total (or delete it if there was no run this week).
@@ -174,7 +179,7 @@ Only 5 km and 10 km. Computed on the device, never stored. Pure functions in `do
 | 28 - 29 Oct | Rank and activity detail verified; logout warning done; design unified. Still open: try a RELEASE apk on the phone |
 | 30 Oct - 1 Nov | Done 29 Oct (ahead of plan): Home statistics (this week km, runs, daily streak); prediction pure functions + unit tests (Riegel + log-log fit with shrinkage toward 1.06, spec in "Prediction spec") |
 | 2 - 5 Nov | Weekly/monthly chart: done 29 Oct (ahead of plan) |
-| 6 - 9 Nov | Font bundling; fix FR/ML text in report; weekly goal done and tested on device 1 Nov (ahead of plan); Rank extras done and tested on device 4 Nov. **9 Nov gate: badges only if prediction and charts work** |
+| 6 - 9 Nov | Font bundling: code done 4 Nov, student adds the files and runs the offline check; fix FR/ML text in report; weekly goal done and tested on device 1 Nov (ahead of plan); Rank extras done and tested on device 4 Nov. **9 Nov gate: badges only if prediction and charts work** |
 | 10 - 12 Nov | Test plan + test cases (traceability to FR), demo accounts and seeded data, demo script |
 | 13 Nov (Fri) | **System Preview** + test plan due. Feature freeze |
 | 14 - 15 Nov (weekend) | Usability test with 5-8 people (release apk) |

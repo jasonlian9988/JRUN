@@ -9,8 +9,9 @@ import 'package:JRun/views/rank/rank_screen.dart';
 LeaderboardEntry e(String uid, String name, double km) =>
     LeaderboardEntry(uid: uid, displayName: name, totalDistanceKm: km);
 
-// Test fonts are wider than the real ones (every glyph is one em wide), so
-// anything that fits here fits on a phone.
+// Without the bundled fonts the test font is wider than the real ones (every
+// glyph is one em wide), with them it is the real font. Either way nothing
+// may overflow.
 final _longChinese = '阿诚' * 15;
 const _longMalay = 'Muhammad Aiman Hakim bin Abdul Rahman Al-Hafiz bin Ismail';
 
