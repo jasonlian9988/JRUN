@@ -58,3 +58,11 @@ String lastWeekText(LastWeekResult? result) {
   final rank = result.rank;
   return rank == null ? 'Last week: $km' : 'Last week: #$rank · $km';
 }
+
+/// Screen reader label of the rank badge: "Gold medal, rank 1" ... "Rank 5".
+String rankBadgeLabel(int rank) => switch (medalForRank(rank)) {
+      RankMedal.gold => 'Gold medal, rank $rank',
+      RankMedal.silver => 'Silver medal, rank $rank',
+      RankMedal.bronze => 'Bronze medal, rank $rank',
+      null => 'Rank $rank',
+    };

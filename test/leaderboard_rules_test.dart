@@ -107,6 +107,40 @@ void main() {
     });
   });
 
+  group('medalForRank', () {
+    test('ranks 1, 2 and 3 are gold, silver and bronze', () {
+      expect(medalForRank(1), RankMedal.gold);
+      expect(medalForRank(2), RankMedal.silver);
+      expect(medalForRank(3), RankMedal.bronze);
+    });
+
+    test('no medal below the podium or for impossible ranks', () {
+      for (final rank in [4, 5, 50, 0, -1]) {
+        expect(medalForRank(rank), isNull, reason: 'rank $rank');
+      }
+    });
+
+    test('depends on the rank value, not the list position (ties)', () {
+      // 1, 2, 3, 3, 5: the two bronze runners share the medal, the fifth
+      // row (position 5, rank 5) gets none.
+      final rows = rankEntries([
+        e('a', 'A', 20),
+        e('b', 'B', 15),
+        e('c', 'C', 10),
+        e('d', 'D', 10),
+        e('f', 'F', 4),
+      ]);
+      expect(rows.map((r) => r.rank), [1, 2, 3, 3, 5]);
+      expect(rows.map((r) => medalForRank(r.rank)), [
+        RankMedal.gold,
+        RankMedal.silver,
+        RankMedal.bronze,
+        RankMedal.bronze,
+        null,
+      ]);
+    });
+  });
+
   group('rankBarFraction', () {
     test('the leader is a full bar', () {
       expect(rankBarFraction(20, 20), 1.0);
@@ -177,6 +211,14 @@ void main() {
       expect(resetLabel(7), 'Resets in 7 days');
       expect(resetLabel(2), 'Resets in 2 days');
       expect(resetLabel(1), 'Resets tomorrow');
+    });
+
+    test('rankBadgeLabel', () {
+      expect(rankBadgeLabel(1), 'Gold medal, rank 1');
+      expect(rankBadgeLabel(2), 'Silver medal, rank 2');
+      expect(rankBadgeLabel(3), 'Bronze medal, rank 3');
+      expect(rankBadgeLabel(4), 'Rank 4');
+      expect(rankBadgeLabel(50), 'Rank 50');
     });
 
     test('initialsFor', () {

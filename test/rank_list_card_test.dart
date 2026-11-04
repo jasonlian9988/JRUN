@@ -1,0 +1,197 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:JRun/domain/leaderboard_rules.dart';
+import 'package:JRun/models/leaderboard_entry.dart';
+import 'package:JRun/theme/app_colors.dart';
+import 'package:JRun/widgets/stat_value.dart';
+import 'package:JRun/views/rank/rank_screen.dart';
+
+LeaderboardEntry e(String uid, String name, double km) =>
+    LeaderboardEntry(uid: uid, displayName: name, totalDistanceKm: km);
+
+// Test fonts are wider than the real ones (every glyph is one em wide), so
+// anything that fits here fits on a phone.
+final _longChinese = '阿诚' * 15;
+const _longMalay = 'Muhammad Aiman Hakim bin Abdul Rahman Al-Hafiz bin Ismail';
+
+List<RankedEntry> _rows() => rankEntries([
+  e('me', _longMalay, 12345.67),
+  e('a', _longChinese, 20),
+  e('b', 'Mei', 12),
+  e('c', 'Ravi', 12),
+  e('d', 'Siti', 5),
+]);
+
+Future<void> _pump(WidgetTester tester, double width, Widget child) async {
+  tester.view.physicalSize = Size(width, 1000);
+  tester.view.devicePixelRatio = 1.0;
+  addTearDown(tester.view.reset);
+  await tester.pumpWidget(
+    MaterialApp(
+      home: Scaffold(
+        body: SingleChildScrollView(
+          padding: const EdgeInsets.all(16),
+          child: child,
+        ),
+      ),
+    ),
+  );
+  await tester.pump();
+}
+
+void main() {
+  group('RankListCard layout', () {
+    for (final width in [360.0, rankContentMaxWidth, 900.0]) {
+      testWidgets('long names and a big total fit at ${width.toInt()} px', (
+        tester,
+      ) async {
+        final rows = _rows();
+        await _pump(
+          tester,
+          width,
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: rankContentMaxWidth),
+            child: RankListCard(
+              rows: rows,
+              myUid: 'me',
+              hint: 'You lead by 12325.7 km',
+              leaderTotalKm: rows.first.totalDistanceKm,
+            ),
+          ),
+        );
+        expect(tester.takeException(), isNull);
+        expect(find.byType(RankListCard), findsOneWidget);
+      });
+    }
+
+    testWidgets('a row without a leader total draws no bars', (tester) async {
+      await _pump(
+        tester,
+        360,
+        RankListCard(rows: _rows(), myUid: 'x', leaderTotalKm: null),
+      );
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('empty list still builds', (tester) async {
+      await _pump(tester, 360, const RankListCard(rows: [], myUid: 'x'));
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('RankListCard alignment', () {
+    testWidgets('rows and hairlines all end at the same right padding', (
+      tester,
+    ) async {
+      final rows = rankEntries([
+        e('me', 'Me', 30),
+        e('a', 'Aiman', 20),
+        e('b', 'Mei', 12),
+        e('c', 'Ravi', 5),
+      ]);
+      await _pump(
+        tester,
+        360,
+        RankListCard(
+          rows: rows,
+          myUid: 'me',
+          hint: 'You lead by 10.0 km',
+          leaderTotalKm: 30,
+        ),
+      );
+
+      final numbers = find.byType(StatValue);
+      expect(numbers, findsNWidgets(4));
+      final contentRight = tester.getTopRight(numbers.first).dx;
+      for (var i = 0; i < 4; i++) {
+        expect(
+          tester.getTopRight(numbers.at(i)).dx,
+          closeTo(contentRight, 0.01),
+          reason: 'row $i',
+        );
+      }
+
+      // No hairline next to the highlighted row, so two remain.
+      final lines = find.descendant(
+        of: find.byType(Divider),
+        matching: find.byType(DecoratedBox),
+      );
+      expect(lines, findsNWidgets(2));
+      for (var i = 0; i < 2; i++) {
+        expect(
+          tester.getTopRight(lines.at(i)).dx,
+          closeTo(contentRight, 0.01),
+          reason: 'hairline $i',
+        );
+      }
+    });
+
+    testWidgets('the highlighted row is inset from the card edge', (
+      tester,
+    ) async {
+      final rows = rankEntries([e('me', 'Me', 30), e('a', 'Aiman', 20)]);
+      await _pump(
+        tester,
+        360,
+        RankListCard(rows: rows, myUid: 'me', leaderTotalKm: 30),
+      );
+      final highlight = find.descendant(
+        of: find.byWidgetPredicate(
+          (w) =>
+              w is Container &&
+              w.decoration is BoxDecoration &&
+              (w.decoration as BoxDecoration).color == AppColors.tint,
+        ),
+        matching: find.byType(DecoratedBox),
+      );
+      final card = tester.getRect(find.byType(RankListCard));
+      final box = tester.getRect(highlight.first);
+      // 1 px card border + 9 px margin on the sides.
+      expect(box.left - card.left, greaterThanOrEqualTo(10));
+      expect(card.right - box.right, greaterThanOrEqualTo(10));
+      // 1 px border + 6 px card padding + 5 px margin above the first row.
+      expect(box.top - card.top, greaterThanOrEqualTo(12));
+    });
+  });
+
+  group('rank badge semantics', () {
+    testWidgets('medals are announced with their rank, others as plain ranks', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      final rows = rankEntries([
+        e('a', 'A', 20),
+        e('b', 'B', 15),
+        e('c', 'C', 10),
+        e('d', 'D', 10),
+        e('f', 'F', 4),
+      ]);
+      await _pump(
+        tester,
+        360,
+        RankListCard(
+          rows: rows,
+          myUid: 'a',
+          leaderTotalKm: rows.first.totalDistanceKm,
+        ),
+      );
+      expect(find.bySemanticsLabel('Gold medal, rank 1'), findsOneWidget);
+      expect(find.bySemanticsLabel('Silver medal, rank 2'), findsOneWidget);
+      // Two runners share rank 3.
+      expect(find.bySemanticsLabel('Bronze medal, rank 3'), findsNWidgets(2));
+      expect(find.bySemanticsLabel('Rank 5'), findsOneWidget);
+      expect(find.bySemanticsLabel('Rank 4'), findsNothing);
+      handle.dispose();
+    });
+  });
+
+  group('RankSkeletonCard', () {
+    testWidgets('builds at phone and tablet widths', (tester) async {
+      for (final width in [360.0, 900.0]) {
+        await _pump(tester, width, const RankSkeletonCard());
+        expect(tester.takeException(), isNull);
+      }
+      expect(find.byType(RankSkeletonCard), findsOneWidget);
+    });
+  });
+}

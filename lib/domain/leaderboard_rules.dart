@@ -105,6 +105,20 @@ WeekInfo weekInfoFor(DateTime now) {
   );
 }
 
+// --- Medals ----------------------------------------------------------------------
+
+enum RankMedal { gold, silver, bronze }
+
+/// Medal for a rank VALUE (not a list position): ties share a rank, so
+/// 1, 2, 3, 3, 5 gives two bronze medals and none for the fifth row.
+/// Ranks above 3, zero and negative ranks get no medal.
+RankMedal? medalForRank(int rank) => switch (rank) {
+      1 => RankMedal.gold,
+      2 => RankMedal.silver,
+      3 => RankMedal.bronze,
+      _ => null,
+    };
+
 // --- Proportional bar ----------------------------------------------------------
 
 /// Width of a row's bar as a share of the rank-1 total, clamped to 0..1.
