@@ -37,6 +37,7 @@ class AppColors {
   static const statDivider = Color(0x4DD9C2B4); // outline-variant @ 30%
   static const amberBorder = Color(0x14DE8A46); // primary @ 8%
   static const avatarBorder = Color(0x33DE8A46); // primary @ 20%
+  static const primarySoft = Color(0x66DE8A46); // primary @ 40%
   static const shadowInk4 = Color(0x0A2B2420);
   static const shadowInk2 = Color(0x052B2420);
   static const shadowAmber35 = Color(0x59DE8A46);

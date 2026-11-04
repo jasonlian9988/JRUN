@@ -107,6 +107,71 @@ void main() {
     });
   });
 
+  group('rankBarFraction', () {
+    test('the leader is a full bar', () {
+      expect(rankBarFraction(20, 20), 1.0);
+    });
+
+    test('half of the leader', () {
+      expect(rankBarFraction(10, 20), 0.5);
+    });
+
+    test('equal totals (shared rank 1) are both full', () {
+      expect(rankBarFraction(7.5, 7.5), 1.0);
+    });
+
+    test('a total above the leader clamps to 1.0', () {
+      expect(rankBarFraction(25, 20), 1.0);
+    });
+
+    test('no bar at all when the leader total is 0, negative or not finite',
+        () {
+      expect(rankBarFraction(5, 0), isNull);
+      expect(rankBarFraction(5, -3), isNull);
+      expect(rankBarFraction(5, double.nan), isNull);
+      expect(rankBarFraction(5, double.infinity), isNull);
+    });
+
+    test('a bad total of the row itself gives an empty bar', () {
+      expect(rankBarFraction(double.nan, 20), 0.0);
+      expect(rankBarFraction(-4, 20), 0.0);
+      expect(rankBarFraction(0, 20), 0.0);
+      expect(rankBarFraction(double.infinity, 20), 0.0);
+    });
+  });
+
+  group('previousWeekId', () {
+    test('a normal week', () {
+      // Wed 28 Oct 2026 is 2026-W44.
+      expect(previousWeekId(DateTime.utc(2026, 10, 28, 4)), '2026-W43');
+    });
+
+    test('2027-W01 is preceded by 2026-W53 (2026 has 53 ISO weeks)', () {
+      // Monday 4 Jan 2027, 00:00 Malaysia = Sunday 3 Jan 16:00 UTC.
+      expect(weekInfoFor(DateTime.utc(2027, 1, 3, 16)).id, '2027-W01');
+      expect(previousWeekId(DateTime.utc(2027, 1, 3, 16)), '2026-W53');
+      expect(previousWeekId(DateTime.utc(2027, 1, 11, 12)), '2027-W01');
+    });
+
+    test('2026-W01 (29 Dec - 4 Jan) is preceded by 2025-W52', () {
+      expect(weekInfoFor(DateTime.utc(2026, 1, 1, 4)).id, '2026-W01');
+      expect(previousWeekId(DateTime.utc(2026, 1, 1, 4)), '2025-W52');
+      expect(previousWeekId(DateTime.utc(2026, 1, 4, 10)), '2025-W52');
+    });
+
+    test('2026-01-05 is a Monday of 2026-W02, so last week is 2026-W01', () {
+      expect(weekInfoFor(DateTime.utc(2026, 1, 5, 4)).id, '2026-W02');
+      expect(previousWeekId(DateTime.utc(2026, 1, 5, 4)), '2026-W01');
+    });
+
+    test('uses Malaysia time at the week boundary', () {
+      // Sunday 1 Nov 2026 23:59 Malaysia is still W44, so last week is W43;
+      // one minute later (Monday) it is W45 and last week is W44.
+      expect(previousWeekId(DateTime.utc(2026, 11, 1, 15, 59)), '2026-W43');
+      expect(previousWeekId(DateTime.utc(2026, 11, 1, 16, 0)), '2026-W44');
+    });
+  });
+
   group('labels', () {
     test('resetLabel', () {
       expect(resetLabel(7), 'Resets in 7 days');

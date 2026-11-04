@@ -35,6 +35,14 @@ class RankViewModel extends ChangeNotifier {
   int _generation = 0;
   bool _disposed = false;
 
+  // Last week never changes, so it is read once per week id. A failed read
+  // (or a result without its rank) is tried again on the next load.
+  String? _lastWeekId;
+  bool _lastWeekLoaded = false;
+  bool _lastWeekComplete = false;
+  bool _lastWeekLoading = false;
+  LastWeekResult? _lastWeek;
+
   RankStatus get status => _status;
   WeekInfo get week => _week;
   List<RankedEntry> get rows => _rows;
@@ -47,6 +55,20 @@ class RankViewModel extends ChangeNotifier {
   String? get error => _error;
 
   bool get hasData => _hasData;
+
+  /// Total of the rank-1 entry: the 100% of the bars under the rows. Null when
+  /// there is no list.
+  double? get leaderTotalKm => _rows.isEmpty ? null : _rows.first.totalDistanceKm;
+
+  /// The one line about the next rank to aim for (see [nextTargetFor]).
+  NextTarget get nextTarget => nextTargetFor(_rows, _own);
+
+  /// True once last week was read successfully (also when the runner had no
+  /// run). Until then, and after a failed read, the screen shows nothing.
+  bool get lastWeekLoaded => _lastWeekLoaded;
+
+  /// Last week's result; null with [lastWeekLoaded] means "no runs".
+  LastWeekResult? get lastWeek => _lastWeek;
 
   /// Nobody has a positive total this week.
   bool get isEmpty => _hasData && _rows.isEmpty;
@@ -105,6 +127,48 @@ class RankViewModel extends ChangeNotifier {
       if (generation != _generation) return;
       _error = 'Could not load the ranking.';
       _status = _hasData ? RankStatus.ready : RankStatus.error;
+      _notify();
+      return;
+    }
+    _notify();
+    await _loadLastWeek();
+  }
+
+  /// Own result for the previous week: one `get` and (when there was a run)
+  /// one `count()`. Its failure never touches the current week's state.
+  Future<void> _loadLastWeek() async {
+    if (_lastWeekLoading) return;
+    final id = previousWeekId(_clock());
+    if (id == _lastWeekId && _lastWeekComplete) return;
+    if (id != _lastWeekId) {
+      _lastWeekId = id;
+      _lastWeek = null;
+      _lastWeekLoaded = false;
+      _lastWeekComplete = false;
+    }
+
+    _lastWeekLoading = true;
+    try {
+      final entry = await _source.entryFor(id, uid);
+      final total = entry?.totalDistanceKm;
+      if (total == null || !total.isFinite || total <= 0) {
+        _lastWeek = null;
+        _lastWeekComplete = true;
+      } else {
+        int? rank;
+        try {
+          rank = rankFromCountAhead(await _source.countAhead(id, total));
+          _lastWeekComplete = true;
+        } catch (_) {
+          _lastWeekComplete = false; // offline: show the total, retry later
+        }
+        _lastWeek = LastWeekResult(totalKm: total, rank: rank);
+      }
+      _lastWeekLoaded = true;
+    } catch (_) {
+      // Keep whatever we had; nothing is shown for a week never read.
+    } finally {
+      _lastWeekLoading = false;
     }
     _notify();
   }

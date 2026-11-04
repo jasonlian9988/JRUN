@@ -2,6 +2,7 @@ import 'dart:ui' show FontFeature;
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
 import '../../domain/leaderboard_rules.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_text.dart';
@@ -68,11 +69,12 @@ class _RankBody extends StatelessWidget {
   Widget build(BuildContext context) {
     final vm = context.watch<RankViewModel>();
     final own = vm.own;
+    final hint = nextTargetText(vm.nextTarget);
 
     Widget? pinned;
     if (vm.status == RankStatus.ready && vm.hasData && !vm.isEmpty) {
       if (own != null && !own.inTopList) {
-        pinned = _PinnedOwnCard(own: own);
+        pinned = _PinnedOwnCard(own: own, hint: hint);
       } else if (own == null) {
         pinned = _NotRankedCard(onStartRun: onStartRun);
       }
@@ -85,7 +87,7 @@ class _RankBody extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
           child: _Header(vm: vm),
         ),
-        Expanded(child: _content(context, vm)),
+        Expanded(child: _content(context, vm, hint)),
         if (pinned != null)
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
@@ -95,7 +97,7 @@ class _RankBody extends StatelessWidget {
     );
   }
 
-  Widget _content(BuildContext context, RankViewModel vm) {
+  Widget _content(BuildContext context, RankViewModel vm, String? hint) {
     switch (vm.status) {
       case RankStatus.loading:
         return const Center(child: CircularProgressIndicator());
@@ -143,7 +145,16 @@ class _RankBody extends StatelessWidget {
             i -= 1;
           }
           final row = vm.rows[i];
-          return _RankRow(row: row, isMe: row.uid == vm.uid);
+          final isMe = row.uid == vm.uid;
+          final leader = vm.leaderTotalKm;
+          return _RankRow(
+            row: row,
+            isMe: isMe,
+            hint: isMe ? hint : null,
+            barFraction: leader == null
+                ? null
+                : rankBarFraction(row.totalDistanceKm, leader),
+          );
         },
       ),
     );
@@ -182,6 +193,8 @@ class _Header extends StatelessWidget {
                 ),
               ),
             ),
+            if (vm.lastWeekLoaded)
+              _LastWeekChip(text: lastWeekText(vm.lastWeek)),
           ],
         ),
       ],
@@ -189,11 +202,70 @@ class _Header extends StatelessWidget {
   }
 }
 
+/// Quiet outline chip with the last-week result. It sits in the same Wrap as
+/// the reset chip, so on a narrow phone it drops to its own line.
+class _LastWeekChip extends StatelessWidget {
+  const _LastWeekChip({required this.text});
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: AppColors.outlineSoft),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Icons.history, size: 14, color: AppColors.muted),
+          const SizedBox(width: 4),
+          Flexible(
+            child: Text(
+              text,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppText.labelCaption.copyWith(color: AppColors.muted),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// One small muted line that shrinks instead of wrapping or overflowing.
+class _OneLine extends StatelessWidget {
+  const _OneLine({required this.text});
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: Alignment.centerLeft,
+      child: Text(text, maxLines: 1, softWrap: false, style: AppText.bodySm),
+    );
+  }
+}
+
 class _RankRow extends StatelessWidget {
-  const _RankRow({required this.row, required this.isMe});
+  const _RankRow({
+    required this.row,
+    required this.isMe,
+    this.hint,
+    this.barFraction,
+  });
 
   final RankedEntry row;
   final bool isMe;
+
+  /// Share of the rank-1 total (0..1); null = no bar.
+  final double? barFraction;
+
+  /// Next-rank line, only for the runner's own row.
+  final String? hint;
 
   @override
   Widget build(BuildContext context) {
@@ -209,36 +281,88 @@ class _RankRow extends StatelessWidget {
           width: 1.5,
         ),
       ),
-      child: Row(
+      child: Column(
         children: [
-          _RankBadge(rank: row.rank),
-          const SizedBox(width: 10),
-          _Avatar(name: name, filled: isMe, size: 36),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Row(
-              children: [
-                Flexible(
-                  child: Text(
-                    name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppText.bodyMd.copyWith(
-                      fontWeight: FontWeight.w600,
-                      fontSize: 15,
+          Row(
+            children: [
+              _RankBadge(rank: row.rank),
+              const SizedBox(width: 10),
+              _Avatar(name: name, filled: isMe, size: 36),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppText.bodyMd.copyWith(
+                              fontWeight: FontWeight.w600,
+                              fontSize: 15,
+                            ),
+                          ),
+                        ),
+                        if (isMe) ...[
+                          const SizedBox(width: 6),
+                          const _YouChip(),
+                        ],
+                      ],
                     ),
+                    if (hint != null) _OneLine(text: hint!),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              _Distance(km: row.totalDistanceKm),
+            ],
+          ),
+          if (barFraction != null) ...[
+            const SizedBox(height: 6),
+            _ProportionBar(fraction: barFraction!, isMe: isMe),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// 4 px bar under a row: how far this runner is from the leader. Decorative,
+/// so it is hidden from screen readers (the distance is already read out).
+class _ProportionBar extends StatelessWidget {
+  const _ProportionBar({required this.fraction, required this.isMe});
+
+  final double fraction;
+  final bool isMe;
+
+  @override
+  Widget build(BuildContext context) {
+    return ExcludeSemantics(
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(999),
+        child: SizedBox(
+          height: 4,
+          child: Stack(
+            children: [
+              const Positioned.fill(
+                child: ColoredBox(color: AppColors.hairline),
+              ),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: FractionallySizedBox(
+                  widthFactor: fraction.clamp(0.0, 1.0).toDouble(),
+                  heightFactor: 1,
+                  child: ColoredBox(
+                    color: isMe ? AppColors.primary : AppColors.primarySoft,
                   ),
                 ),
-                if (isMe) ...[
-                  const SizedBox(width: 6),
-                  const _YouChip(),
-                ],
-              ],
-            ),
+              ),
+            ],
           ),
-          const SizedBox(width: 8),
-          _Distance(km: row.totalDistanceKm),
-        ],
+        ),
       ),
     );
   }
@@ -351,13 +475,15 @@ class _Distance extends StatelessWidget {
 /// Own place when the runner is not in the visible list. Sits below the
 /// list (not on top of it), above the bottom navigation.
 class _PinnedOwnCard extends StatelessWidget {
-  const _PinnedOwnCard({required this.own});
+  const _PinnedOwnCard({required this.own, this.hint});
   final OwnStanding own;
+  final String? hint;
 
   @override
   Widget build(BuildContext context) {
-    final name =
-        own.entry.displayName.isEmpty ? 'Runner' : own.entry.displayName;
+    final name = own.entry.displayName.isEmpty
+        ? 'Runner'
+        : own.entry.displayName;
     final rank = own.rank;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
@@ -372,18 +498,24 @@ class _PinnedOwnCard extends StatelessWidget {
           _Avatar(name: name, filled: true, size: 40),
           const SizedBox(width: 12),
           Expanded(
-            child: Row(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Flexible(
-                  child: Text(
-                    rank == null ? 'Rank unavailable' : 'Your rank #$rank',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppText.headlineSm,
-                  ),
+                Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        rank == null ? 'Rank unavailable' : 'Your rank #$rank',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppText.headlineSm,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    const _YouChip(),
+                  ],
                 ),
-                const SizedBox(width: 6),
-                const _YouChip(),
+                if (hint != null) _OneLine(text: hint!),
               ],
             ),
           ),
@@ -418,8 +550,10 @@ class _NotRankedCard extends StatelessWidget {
               children: [
                 Text("You haven't run this week", style: AppText.headlineSm),
                 const SizedBox(height: 2),
-                Text('Record a run to join the ranking.',
-                    style: AppText.bodySm),
+                Text(
+                  'Record a run to join the ranking.',
+                  style: AppText.bodySm,
+                ),
               ],
             ),
           ),
@@ -460,15 +594,24 @@ class _EmptyState extends StatelessWidget {
                 color: AppColors.tint,
                 shape: BoxShape.circle,
               ),
-              child: const Icon(Icons.leaderboard_outlined,
-                  size: 40, color: AppColors.primary),
+              child: const Icon(
+                Icons.leaderboard_outlined,
+                size: 40,
+                color: AppColors.primary,
+              ),
             ),
             const SizedBox(height: 20),
-            Text('No runs this week yet',
-                textAlign: TextAlign.center, style: AppText.headlineMd),
+            Text(
+              'No runs this week yet',
+              textAlign: TextAlign.center,
+              style: AppText.headlineMd,
+            ),
             const SizedBox(height: 6),
-            Text("Record a run to join this week's ranking",
-                textAlign: TextAlign.center, style: AppText.bodyMuted),
+            Text(
+              "Record a run to join this week's ranking",
+              textAlign: TextAlign.center,
+              style: AppText.bodyMuted,
+            ),
             const SizedBox(height: 24),
             SizedBox(
               width: 200,
@@ -504,14 +647,20 @@ class _ErrorState extends StatelessWidget {
                 color: AppColors.tint,
                 shape: BoxShape.circle,
               ),
-              child: const Icon(Icons.cloud_off_outlined,
-                  size: 32, color: AppColors.primaryDark),
+              child: const Icon(
+                Icons.cloud_off_outlined,
+                size: 32,
+                color: AppColors.primaryDark,
+              ),
             ),
             const SizedBox(height: 16),
             Text("Couldn't load the ranking", style: AppText.headlineMd),
             const SizedBox(height: 6),
-            Text('Check your connection and try again.',
-                textAlign: TextAlign.center, style: AppText.bodyMuted),
+            Text(
+              'Check your connection and try again.',
+              textAlign: TextAlign.center,
+              style: AppText.bodyMuted,
+            ),
             const SizedBox(height: 20),
             SizedBox(
               width: 200,

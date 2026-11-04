@@ -104,3 +104,108 @@ WeekInfo weekInfoFor(DateTime now) {
     daysUntilReset: 7 - (today.weekday - 1),
   );
 }
+
+// --- Proportional bar ----------------------------------------------------------
+
+/// Width of a row's bar as a share of the rank-1 total, clamped to 0..1.
+/// Null (draw no bar at all) when the leader's total is not a positive finite
+/// number, because then there is nothing to compare with. A bad total of the
+/// row itself (NaN, negative) gives an empty bar.
+double? rankBarFraction(double totalKm, double leaderTotalKm) {
+  if (!leaderTotalKm.isFinite || leaderTotalKm <= 0) return null;
+  if (!totalKm.isFinite || totalKm <= 0) return 0;
+  final f = totalKm / leaderTotalKm;
+  return f > 1 ? 1 : f;
+}
+
+// --- Distance to the next rank ------------------------------------------------
+
+/// What the signed-in runner could aim for next (one small line on screen).
+/// Distances are exact here; the screen rounds them up to 0.1 km.
+sealed class NextTarget {
+  const NextTarget();
+}
+
+/// Rank 1. [leadKm] = my total minus the nearest strictly smaller total in
+/// the top list; null when nobody is below me in the list.
+class Leading extends NextTarget {
+  const Leading(this.leadKm);
+  final double? leadKm;
+}
+
+/// Not rank 1, rank known from the top list. The target is the nearest entry
+/// above me with a strictly larger total (equal totals share my rank).
+class Chase extends NextTarget {
+  const Chase(this.gapKm, this.targetRank);
+  final double gapKm;
+  final int targetRank;
+}
+
+/// I am outside the top list: [gapKm] to the last entry in it (>= 0).
+class ChaseTopList extends NextTarget {
+  const ChaseTopList(this.gapKm, this.limit);
+  final double gapKm;
+  final int limit;
+}
+
+/// No run this week, an empty list, or my rank is unknown (offline).
+class NoTarget extends NextTarget {
+  const NoTarget();
+}
+
+NextTarget nextTargetFor(
+  List<RankedEntry> rows,
+  OwnStanding? own, {
+  int limit = leaderboardLimit,
+}) {
+  if (own == null || rows.isEmpty || own.rank == null) {
+    return const NoTarget();
+  }
+  final mine = own.entry.totalDistanceKm;
+  if (!mine.isFinite || mine <= 0) return const NoTarget();
+
+  if (!own.inTopList) {
+    // "Top 50" only makes sense when the list really is full.
+    if (rows.length < limit) return const NoTarget();
+    final gap = rows.last.totalDistanceKm - mine;
+    return ChaseTopList(gap > 0 ? gap : 0, limit);
+  }
+
+  final i = rows.indexWhere((r) => r.uid == own.entry.uid);
+  if (i < 0) return const NoTarget();
+  final me = rows[i];
+
+  if (me.rank == 1) {
+    for (var j = i + 1; j < rows.length; j++) {
+      if (rows[j].totalDistanceKm < me.totalDistanceKm) {
+        return Leading(me.totalDistanceKm - rows[j].totalDistanceKm);
+      }
+    }
+    return const Leading(null);
+  }
+
+  for (var j = i - 1; j >= 0; j--) {
+    if (rows[j].totalDistanceKm > me.totalDistanceKm) {
+      return Chase(rows[j].totalDistanceKm - me.totalDistanceKm, rows[j].rank);
+    }
+  }
+  return const NoTarget(); // unreachable: rank > 1 means someone is ahead
+}
+
+// --- Last week -----------------------------------------------------------------
+
+/// "2026-W53" for any moment of the week after it: the id of the ISO week
+/// before the one containing [now] (Malaysia time, same as [weekIdFor]).
+String previousWeekId(DateTime now) =>
+    weekIdFor(now.subtract(const Duration(days: 7)));
+
+/// The signed-in runner's result for a finished week. A runner with no run
+/// that week has no result at all (null where this is used).
+class LastWeekResult {
+  const LastWeekResult({required this.totalKm, required this.rank});
+
+  final double totalKm;
+
+  /// Null when it could not be worked out (the count query needs the network).
+  final int? rank;
+}
