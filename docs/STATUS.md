@@ -1,10 +1,12 @@
-# STATUS (as of 2026-11-01)
+# STATUS (as of 2026-11-04, checked against the code and `flutter test` 272/272)
+
+Test devices: realme C55 (phone) and Xiaomi Pad 6 (tablet). Write down their Android versions for the report's test chapter.
 
 ## Done
 - Environment, Firebase (Spark, Firestore Standard, asia-southeast1), GitHub (private, SSH).
 - Auth: login, register, forgot password, **email verification gate**, reset password for
   signed-in users. Verified on device. Rules with `email_verified` are published.
-- Profile: first-run setup (display name required; age/height/weight optional), profile page,
+- Profile: first-run setup (display name required; age/height/weight/weekly goal optional), profile page,
   edit profile. Profile counters `totalDistanceKm`, `runCount` exist.
 - Navigation shell with floating bottom nav (Home / Events / Run / Rank / Profile).
 - Run flow: GPS preview -> Start (foreground service) -> pause/resume -> hold-to-finish ->
@@ -42,13 +44,23 @@
   not claim them in the report without checking: two accounts showing two rows, the outside-top-50 pinned card (needs
   `leaderboardLimit` temporarily set to 1), the empty-week state, and that the Firestore rules allow `list` on
   `leaderboards/{week}/entries`.
+- **Rank extras (1 Nov, code done, NOT yet verified on device)**: (A) one small line under the runner's own row, or in the
+  pinned card, about the next goal ("2.3 km to reach #4", "You lead by 1.2 km", "You're in the lead", "3.5 km to reach the
+  top 50"); (B) "Last week: #3 · 12.40 km" / "Last week: 12.40 km" (rank unknown, e.g. offline) / "Last week: no runs" under
+  the week header. Pure logic in `domain/leaderboard_rules.dart` (`nextTargetFor`, `NextTarget`, `previousWeekId`,
+  `LastWeekResult`), texts in `utils/rank_format.dart`, loading in `RankViewModel` (last week cached per week id, a failed
+  read never affects the current week). No schema change, `LeaderboardSource` unchanged (it already took a week id).
+  Also (2 Nov): a 4 px proportional bar under every row of the top list (share of the rank-1 total, `rankBarFraction`;
+  amber on the runner's own row, 40% amber on the others, none in the pinned card or when the leader total is not
+  positive), and the last-week line is now a quiet outline chip with a history icon next to the reset chip (it wraps to
+  its own line on a narrow phone). `flutter analyze` 0 errors, `flutter test` 272/272.
 - **Design unification (29 Oct)**: one look across the whole app. Barlow Condensed for page titles and numbers
   (`AppText.number(size)`), Plus Jakarta Sans for everything else (Lexend removed), `AppColors.muted` darkened to
   `#6B6158`, sentence-case labels, bar charts with ink bars and one amber highlight, flat sections on Home. Main-tab
   titles share one style (`AppText.headlineLg`, top left); sub-pages with a back button use it too. Shared widgets:
   `RunRow` (Home + Run history), `StatValue` (a number + unit that shrinks to fit instead of showing "6'..."). System
   font scale is capped at 1.15 in `main.dart`. Events date chips are three equal-width pills. **Verified on device
-  29 Oct** (a second, narrower phone exposed truncated numbers; fixed with `StatValue`).
+  29 Oct** (numbers were truncated on one of the test devices; fixed with `StatValue`).
 - **Events map clustering (29 Oct)**: zoomed out, the 10 Peninsular pins merge into one "Peninsular Malaysia" pin with
   the total count; tapping it zooms to the Peninsula and the region pins expand (`clusterBelowScale` 0.6,
   `peninsulaBox`, `fitMapBox` in `domain/event_regions.dart`). Verified on device 29 Oct. Bug to remember: read the map
@@ -107,17 +119,20 @@
   the risk this late in the schedule.
 - **Prediction:** logic (`domain/prediction.dart`) and Home card are DONE (unit tests pass, card verified on device 29 Oct). Still to do:
   tune `shrinkageLambda` by leave-one-out on the student's own runs (needs varied-distance runs, e.g. 2/3/5 km) and record the timing for the NFR "< 3 s".
-- Offline behaviour tests; font bundling; test plan.
+- Offline behaviour tests; font bundling; try a RELEASE apk on the phone (open since 28 Oct); test plan and test cases
+  (10-12 Nov); badges decision (9 Nov gate); report text fixes (FR/ML rows, see "Documents that lag behind the code").
 
 ## Requirements coverage (report Table 3.1, 21 rows) - check before every demo
-| Module | Status 29 Oct |
+| Module | Status 4 Nov |
 |---|---|
 | User Management (4) | Done (register, login, reset password, edit age/height/weight) |
 | Running Tracking (5) | Done. Needs test evidence for offline save -> sync |
 | AI Performance Prediction (3) | Logic + Home card done (29 Oct, tests pass, card verified on device); lambda tuning and timing evidence still to do. **Report text does not match the implementation**: report says Linear Regression and >= 5 runs; plan is Riegel general estimate (>= 1 valid run of 2 km) + personal log-log regression with shrinkage (>= 5 valid runs, see "Prediction spec"). Rewrite these 3 rows + ML chapter, tell the supervisor on 13 Nov |
 | Progress Visualization (3) | History + details done (detail screen now also has a per-km pace trend chart, **which is not** the weekly/monthly chart the FR asks for). Home done and verified (this week, streak, prediction, recent runs). Weekly/monthly chart (Week | Month x Distance | Pace | Runs) done and verified on device 29 Oct; Month = last 30 days |
 | Event Discovery (4) | Done (date filter = 30/90-day ranges). Map zoom/recentre and Peninsular clustering verified on device 28-29 Oct |
-| Leaderboard (2) | Done, verified on device 29 Oct. Still collect test evidence with 2 accounts (two rows, own rank) for the test cases |
+| Leaderboard (2) | Done, verified on device 29 Oct. Extras added 1-2 Nov (next-rank line, last-week chip, proportional bars): code done, NOT yet verified on device. Still collect test evidence with 2 accounts (two rows, own rank) for the test cases |
+Added after the FR table was written and not found in `docs/FYP_Report_text.md` (26 Oct text): weekly goal, daily streak, Rank extras
+(next goal, last week, bars), Peninsular map clustering. Decide whether to add FR rows or describe them as extra features.
 NFR evidence still to collect: 2 s response, prediction < 3 s, "minimize data loss" (logout with unsynced runs, killed process).
 Marking rubric (Working system, 50 marks, 5 criteria scored 1-10): Completeness & Appropriateness; Accuracy; UX Design;
 Programming Logic & Validation (errors handled well); Programming Complexity / Use of New Knowledge.
@@ -144,13 +159,13 @@ Only 5 km and 10 km. Computed on the device, never stored. Pure functions in `do
 - Report wording: "simple linear regression on log-transformed distance and time, with shrinkage towards the Riegel
   exponent". FR rows 742-744: keep "at least five valid runs" for the personalised estimate, add the Riegel general estimate.
 
-## Schedule (revised 28 Oct)
+## Schedule (revised 28 Oct, progress marked 4 Nov)
 | Dates | Plan |
 |---|---|
 | 28 - 29 Oct | Rank and activity detail verified; logout warning done; design unified. Still open: try a RELEASE apk on the phone |
-| 30 Oct - 1 Nov | Home statistics numbers (this week km, runs, daily streak); prediction pure functions + unit tests (Riegel + log-log fit with shrinkage toward 1.06, spec in "Prediction spec") |
+| 30 Oct - 1 Nov | Done 29 Oct (ahead of plan): Home statistics (this week km, runs, daily streak); prediction pure functions + unit tests (Riegel + log-log fit with shrinkage toward 1.06, spec in "Prediction spec") |
 | 2 - 5 Nov | Weekly/monthly chart: done 29 Oct (ahead of plan) |
-| 6 - 9 Nov | Font bundling; fix FR/ML text in report; weekly goal: code done 1 Nov (ahead of plan), device test pending. **9 Nov gate: badges only if prediction and charts work** |
+| 6 - 9 Nov | Font bundling; fix FR/ML text in report; weekly goal done and tested on device 1 Nov (ahead of plan); Rank extras code done 1-2 Nov, device test pending. **9 Nov gate: badges only if prediction and charts work** |
 | 10 - 12 Nov | Test plan + test cases (traceability to FR), demo accounts and seeded data, demo script |
 | 13 Nov (Fri) | **System Preview** + test plan due. Feature freeze |
 | 14 - 15 Nov (weekend) | Usability test with 5-8 people (release apk) |
@@ -166,8 +181,10 @@ prediction personal fit is cut LAST (it carries the "complex algorithm" criterio
 - Class diagram and ERD in the report do not match the code yet: `RunningActivity` now has
   `splitSeconds`, `maxGapSeconds` and no stored pace/speed; `UserProfile` has optional
   age/height/weight plus counters; `RunSession`, `RunViewModel`, `ActivityRepository` are new;
-  `PerformancePrediction` is not persisted; `MalaysiaState` is a constant, `EventCategory` is
-  embedded; `rank` is not stored; `AuthRepository` has email-verification methods.
+  the report's `PerformancePrediction` is `PredictionOutcome` / `RacePrediction` / `PersonalFit` in the code and is not
+  persisted; `MalaysiaState` is a constant, `EventCategory` is embedded; `rank` is not stored; `AuthRepository` has
+  email-verification methods; new since then: `UserProfile.weeklyGoalKm`, `WeeklyGoalInput` / `GoalProgress`,
+  `RankedEntry`, `OwnStanding`, `NextTarget` (`Leading`, `Chase`, `ChaseTopList`, `NoTarget`), `LastWeekResult`.
 - The report (`docs/FYP_Report_text.md`, images removed) still contains known errors: references to
   weekly challenges/badges, "Firebase is free for education", Google Maps, iOS support, template
   leftovers ("Recycling Management System"), informal sentences in 1.1.2/1.1.3, Algorithm 4

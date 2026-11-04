@@ -23,8 +23,8 @@ almost no slack. Prefer the smallest change that works.
 - A lot of the existing code was written by another AI assistant that could **not
   compile or run Flutter**. Treat `flutter analyze` and `flutter test` as the source
   of truth, not the code's apparent correctness.
-- You cannot run the app on a phone. The student tests on a physical **realme C55**
-  (Windows PC, PowerShell, Android Studio). Ask the student to run on-device checks
+- You cannot run the app on a phone. The student tests on a physical **realme C55** (phone)
+  and a **Xiaomi Pad 6** (tablet, a much wider screen: layouts must work on both) (Windows PC, PowerShell, Android Studio). Ask the student to run on-device checks
   and tell you the result; do not assume they passed.
 - Before large refactors, new dependencies, or schema changes: **ask first**.
 
@@ -73,6 +73,9 @@ View (widgets) -> ViewModel (ChangeNotifier) -> Repository / Service -> Firestor
 ```
 - `main.dart`: providers + `AuthGate` (signed out -> Login; signed in, unverified ->
   VerifyEmail; verified -> `ProfileGate` -> profile setup or `MainShell`).
+- Email verification screen: `AuthRepository.register` returns false when the verification email could not be requested
+  (it used to swallow the error); `AuthViewModel.verificationSendFailed` / `rateLimited` drive `verify_email_screen.dart`, which
+  then says the email was not sent and makes Resend wait 30 s (60 s after Firebase's `too-many-requests`).
 - `config/app_config.dart`: OSM tile URL and User-Agent package name (set to the real applicationId, confirmed 26 Oct).
 - `domain/geo_utils.dart`: `haversineMeters`, `weekIdFor` (ISO week in Malaysia time UTC+8, Monday start).
 - `domain/run_session.dart`: `RunSession` turns GPS fixes into distance, moving time
@@ -106,6 +109,8 @@ View (widgets) -> ViewModel (ChangeNotifier) -> Repository / Service -> Firestor
   `rankFromCountAhead`, `OwnStanding`), `repositories/leaderboard_repository.dart` (`LeaderboardSource`
   interface + Firestore implementation), `viewmodels/rank_viewmodel.dart`, `views/rank/rank_screen.dart`,
   `utils/rank_format.dart`. Loaded when the tab becomes active, pull-to-refresh, min 20 s between automatic reloads.
+  Also in `leaderboard_rules.dart`: `nextTargetFor` (sealed `NextTarget`: `Leading`, `Chase`, `ChaseTopList`, `NoTarget`),
+  `previousWeekId`, `LastWeekResult`, `rankBarFraction`; `RankViewModel.nextTarget`, `lastWeek` / `lastWeekLoaded`, `leaderTotalKm`.
 - Home: `domain/home_stats.dart` (`weekStatsFor`, `dailyStreak`, `weekDailyKm`), `domain/prediction.dart` (Riegel + ridge log-log fit),
   `repositories/home_repository.dart` (`HomeSource`), `viewmodels/home_viewmodel.dart` (last 60 days, stream), `utils/home_format.dart`,
   `domain/progress_chart.dart` (`buildProgress`: Week = Mon-Sun, Month = rolling last 30 days (not calendar month), Malaysia dates; axis helpers),
@@ -126,7 +131,7 @@ View (widgets) -> ViewModel (ChangeNotifier) -> Repository / Service -> Firestor
 - Tests in `test/`: `geo_utils_test`, `run_session_test`, `format_test`, `event_rules_test`,
   `event_regions_test`, `running_event_test`, `leaderboard_rules_test`, `rank_viewmodel_test`,
   `run_detail_test`, `sync_text_test`, `prediction_test`, `home_stats_test`, `home_viewmodel_test`, `home_format_test`,
-  `progress_chart_test`, `weekly_goal_test`, `user_profile_test`.
+  `progress_chart_test`, `weekly_goal_test`, `user_profile_test`, `next_target_test`.
 
 ## 6. Firestore (NoSQL; the ERD is a logical model)
 ```
@@ -154,7 +159,7 @@ Events rules (implemented in `domain/event_rules.dart`, unit-tested):
   index is needed** (single-field `date` only). Revisit if events ever reach the thousands.
 - UI follows the Stitch mock-ups: map of Malaysia with one pin per region (`domain/event_regions.dart`;
   12 regions, e.g. "Selangor & KL" = SGR+KUL+PJY, "Sabah & Labuan"), bottom card with the next event,
-  list screen with empty state ("Clear Filters", "Browse Other States"), detail screen.
+  list screen with empty state ("Clear filters", "Browse other states"), detail screen.
   Not built on purpose (no data / out of scope): search, category chips (Trail etc.), price,
   capacity, start time, bookmarks, event photos, "Selling Fast"/"Early Bird" tags, zoom buttons.
 - Zoomed out (scale < `clusterBelowScale` 0.6) the 10 Peninsular pins are drawn as one "Peninsular Malaysia" pin
@@ -173,6 +178,21 @@ Leaderboard rules (implemented in `domain/leaderboard_rules.dart` and `RankViewM
   the network; offline the pinned card shows the total with "Rank unavailable".
 - States: loading, error (Try again), empty week (card with "Start a run"), list, list + pinned own card
   (outside top 50), list + "You haven't run this week" card (not designed in Stitch; added on purpose).
+- Next goal (one muted line on the runner's own row / pinned card, none in the "haven't run" card). Equal totals share a
+  rank, so the target is the nearest entry above with a **strictly larger** total (rank 4 in "1, 2, 2, 4" chases rank 2).
+  Rank 1 (also when tied) is `Leading`: lead = my total minus the nearest strictly smaller total, or "You're in the lead" if
+  nobody is below. Outside the list: gap to the LAST entry of a full top list ("to reach the top 50"). No run, empty list or
+  unknown rank (offline) = no line. Gaps are shown rounded UP to 0.1 km (a positive gap never shows 0.0); a runner whose
+  total equals the last entry of the full list sees "Tied with the top 50 cut-off".
+- Last week: a quiet outline chip with a history icon next to the "Resets ..." chip in the header ("Last week: #3 · 12.40 km";
+  it wraps to its own line on a narrow phone). `previousWeekId(now)` = `weekIdFor(now - 7 days)`
+  (2026-01-05 is in 2026-W02, so its last week is 2026-W01; 2027-W01 is preceded by 2026-W53). Cost: one `get` of
+  `entries/{uid}` + one `count()` (only if there was a run) per week id per app session, read after the current week has
+  been shown; cached in the ViewModel. A failed read shows nothing (retried on the next load) and never breaks the tab;
+  a missing rank (count failed offline) shows the total only. Only the runner's own result is read, never other users' data.
+- Bar under each row of the top list: width = row total / rank-1 total, clamped to 0..1 (`rankBarFraction`; null = no bar
+  when the leader total is <= 0 or not finite). Own row `AppColors.primary`, others `AppColors.primarySoft`, track
+  `AppColors.hairline`, decorative (`ExcludeSemantics`). Not drawn in the pinned card (the leader is not in view).
 - Not built on purpose: bell icon, JRUN brand row, avatars/photos, friends, past weeks, per-run detail.
 - Display names are visible to every signed-in user (privacy note for the report / usability test consent).
 Rules summary: `signedIn()` = authenticated AND `email_verified`; users and their activities are
@@ -197,9 +217,9 @@ several mock-ups contain features that do NOT exist and must not be built (see s
 
 ## 8. Scope decisions
 Weekly challenges (server-defined, same task for everyone) are removed: not possible on Spark without Cloud Functions.
-Decided 28 Oct: a **personal weekly distance goal** (optional `users.weeklyGoalKm`, set in Edit profile, progress on Home; implemented 1 Nov, device test passed) and a
-**daily-run streak** (derived on device from activities, Malaysia dates; shown in the Home statistics) are planned, in that order,
-after prediction and charts. **Badges**: decision gate 9 Nov (only if prediction and charts already work); derived on device,
+Decided 28 Oct and now implemented: a **personal weekly distance goal** (optional `users.weeklyGoalKm`, set in the profile form, progress on
+Home; implemented 1 Nov, device test passed) and a **daily-run streak** (derived on device from activities, Malaysia dates; shown in
+the Home statistics, verified 29 Oct). **Badges**: decision gate 9 Nov (only if prediction and charts already work); derived on device,
 not stored. Always call it a "weekly goal", never a "challenge".
 Removed on purpose: avatar upload, Google sign-in, phone
 verification, shop/orders/e-tickets, third-party tracking apps, email change, settings
