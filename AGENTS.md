@@ -110,7 +110,9 @@ View (widgets) -> ViewModel (ChangeNotifier) -> Repository / Service -> Firestor
   interface + Firestore implementation), `viewmodels/rank_viewmodel.dart`, `views/rank/rank_screen.dart`,
   `utils/rank_format.dart`. Loaded when the tab becomes active, pull-to-refresh, min 20 s between automatic reloads.
   Also in `leaderboard_rules.dart`: `nextTargetFor` (sealed `NextTarget`: `Leading`, `Chase`, `ChaseTopList`, `NoTarget`),
-  `previousWeekId`, `LastWeekResult`, `rankBarFraction`; `RankViewModel.nextTarget`, `lastWeek` / `lastWeekLoaded`, `leaderTotalKm`.
+  `previousWeekId`, `LastWeekResult`, `rankBarFraction`, `medalForRank` (`RankMedal`); `rankBadgeLabel` in `utils/rank_format.dart`;
+  `RankViewModel.nextTarget`, `lastWeek` / `lastWeekLoaded`, `leaderTotalKm`. `views/rank/rank_screen.dart` exports `RankListCard`
+  and `RankSkeletonCard` (pure data in, so they have widget tests) and `rankContentMaxWidth`.
 - Home: `domain/home_stats.dart` (`weekStatsFor`, `dailyStreak`, `weekDailyKm`), `domain/prediction.dart` (Riegel + ridge log-log fit),
   `repositories/home_repository.dart` (`HomeSource`), `viewmodels/home_viewmodel.dart` (last 60 days, stream), `utils/home_format.dart`,
   `domain/progress_chart.dart` (`buildProgress`: Week = Mon-Sun, Month = rolling last 30 days (not calendar month), Malaysia dates; axis helpers),
@@ -131,7 +133,9 @@ View (widgets) -> ViewModel (ChangeNotifier) -> Repository / Service -> Firestor
 - Tests in `test/`: `geo_utils_test`, `run_session_test`, `format_test`, `event_rules_test`,
   `event_regions_test`, `running_event_test`, `leaderboard_rules_test`, `rank_viewmodel_test`,
   `run_detail_test`, `sync_text_test`, `prediction_test`, `home_stats_test`, `home_viewmodel_test`, `home_format_test`,
-  `progress_chart_test`, `weekly_goal_test`, `user_profile_test`, `next_target_test`.
+  `progress_chart_test`, `weekly_goal_test`, `user_profile_test`, `next_target_test`, `rank_list_card_test` (the only widget
+  test: layout at 360 / 600 / 900 px with long Chinese and Malay names, row and hairline right edges, own-row inset,
+  badge semantics).
 
 ## 6. Firestore (NoSQL; the ERD is a logical model)
 ```
@@ -190,9 +194,18 @@ Leaderboard rules (implemented in `domain/leaderboard_rules.dart` and `RankViewM
   `entries/{uid}` + one `count()` (only if there was a run) per week id per app session, read after the current week has
   been shown; cached in the ViewModel. A failed read shows nothing (retried on the next load) and never breaks the tab;
   a missing rank (count failed offline) shows the total only. Only the runner's own result is read, never other users' data.
+- Look of the top list (4 Nov): ONE grouped white card (radius 24, `AppShadows.card`); rows have 15 px side padding and are
+  separated by a 1 px `AppColors.hairline` that starts under the avatar and ends at the same 15 px right padding as the
+  content; none next to the runner's own row, which has an `AppColors.tint` fill with an amber outline, inset 9 px from the
+  card edge (margin 9 + border 1.5 + padding 4.5 = 15, so its content lines up with the other rows). Rank badge by rank VALUE (`medalForRank`,
+  ties share it): 1/2/3 = solid circle `medalGold` / `medalSilver` / `medalBronze` (number `ink` on gold and silver, white on
+  bronze), rank >= 4 = plain number, no medal in the pinned card. Avatars: pale tint for others, solid `primary` for the
+  runner. The whole tab is a column of at most `rankContentMaxWidth` (600 px) in the middle on tablets. Loading shows
+  `RankSkeletonCard` (same card, placeholder rows). Long names ellipsize; the km number is a `StatValue` (max 120 px).
 - Bar under each row of the top list: width = row total / rank-1 total, clamped to 0..1 (`rankBarFraction`; null = no bar
-  when the leader total is <= 0 or not finite). Own row `AppColors.primary`, others `AppColors.primarySoft`, track
-  `AppColors.hairline`, decorative (`ExcludeSemantics`). Not drawn in the pinned card (the leader is not in view).
+  when the leader total is <= 0 or not finite), aligned with the avatar. Leader (rank 1) and own row `AppColors.primary`,
+  every other bar `AppColors.outlineVariant`, track `AppColors.hairline`, decorative (`ExcludeSemantics`). Not drawn in
+  the pinned card (the leader is not in view).
 - Not built on purpose: bell icon, JRUN brand row, avatars/photos, friends, past weeks, per-run detail.
 - Display names are visible to every signed-in user (privacy note for the report / usability test consent).
 Rules summary: `signedIn()` = authenticated AND `email_verified`; users and their activities are
@@ -204,7 +217,7 @@ Use `WriteBatch`, not transactions (transactions need to be online).
 
 ## 7. Design system ("Kinetic Amber", see `docs/DESIGN.md` and `docs/design/*.html`)
 Colors: canvas `#FAF7F1`, surface `#FFFFFF`, tint `#FDEFE2`, amber primary `#DE8A46`,
-dark amber (text links) `#914C09`, sage `#4E9F6E`, coral `#E06D53` (**only** pause/stop/warnings),
+dark amber (text links) `#914C09`, sage `#4E9F6E`, coral `#E06D53` (**only** pause/stop/warnings), leaderboard medals `#D9A91E` / `#A7ADB4` / `#A8693A`,
 ink `#2B2420`, muted `#6B6158` (darkened 29 Oct), error `#BA1A1A`. Fonts (revised 29 Oct): Barlow
 Condensed (page titles and numbers, tabular figures, `AppText.number(size)`), Plus Jakarta Sans
 (everything else); Lexend is no longer used. Main-tab titles use `AppText.headlineLg` at the top left; sub-pages with a

@@ -1,4 +1,4 @@
-# STATUS (as of 2026-11-04, checked against the code and `flutter test` 272/272)
+# STATUS (as of 2026-11-04, checked against the code and `flutter test` 285/285)
 
 Test devices: realme C55 (phone) and Xiaomi Pad 6 (tablet). Write down their Android versions for the report's test chapter.
 
@@ -44,7 +44,7 @@ Test devices: realme C55 (phone) and Xiaomi Pad 6 (tablet). Write down their And
   not claim them in the report without checking: two accounts showing two rows, the outside-top-50 pinned card (needs
   `leaderboardLimit` temporarily set to 1), the empty-week state, and that the Firestore rules allow `list` on
   `leaderboards/{week}/entries`.
-- **Rank extras (1 Nov, code done, NOT yet verified on device)**: (A) one small line under the runner's own row, or in the
+- **Rank extras (1-2 Nov; student reported all items of the 4 Nov device test list as passed)**: (A) one small line under the runner's own row, or in the
   pinned card, about the next goal ("2.3 km to reach #4", "You lead by 1.2 km", "You're in the lead", "3.5 km to reach the
   top 50"); (B) "Last week: #3 · 12.40 km" / "Last week: 12.40 km" (rank unknown, e.g. offline) / "Last week: no runs" under
   the week header. Pure logic in `domain/leaderboard_rules.dart` (`nextTargetFor`, `NextTarget`, `previousWeekId`,
@@ -53,7 +53,14 @@ Test devices: realme C55 (phone) and Xiaomi Pad 6 (tablet). Write down their And
   Also (2 Nov): a 4 px proportional bar under every row of the top list (share of the rank-1 total, `rankBarFraction`;
   amber on the runner's own row, 40% amber on the others, none in the pinned card or when the leader total is not
   positive), and the last-week line is now a quiet outline chip with a history icon next to the reset chip (it wraps to
-  its own line on a narrow phone). `flutter analyze` 0 errors, `flutter test` 272/272.
+  its own line on a narrow phone). `flutter analyze` 0 errors, `flutter test` 272/272. The 4 Nov test used hand-made entries in
+  `leaderboards/2026-W45` and the real W44 result ("Last week: #2 · 12.80 km"); the screenshot is from the Xiaomi Pad 6,
+  the realme C55 was not reported separately.
+  **Restyle (4 Nov, code done, NOT yet verified on device)**: the top list is one grouped white card with hairline dividers,
+  solid gold/silver/bronze medal circles for rank values 1-3 (ties share a medal, `medalForRank`), amber bars for the leader
+  and the runner and neutral bars for the rest, a skeleton card while loading, and the tab is capped at 600 px on tablets.
+  New `rank_list_card_test` (layout at 360/600/900 px, badge semantics); `flutter analyze` 0 errors, `flutter test` 285/285.
+  White text on the bronze medal is about 4.4:1 (AA needs 4.5:1 for small text).
 - **Design unification (29 Oct)**: one look across the whole app. Barlow Condensed for page titles and numbers
   (`AppText.number(size)`), Plus Jakarta Sans for everything else (Lexend removed), `AppColors.muted` darkened to
   `#6B6158`, sentence-case labels, bar charts with ink bars and one amber highlight, flat sections on Home. Main-tab
@@ -121,6 +128,8 @@ Test devices: realme C55 (phone) and Xiaomi Pad 6 (tablet). Write down their And
   tune `shrinkageLambda` by leave-one-out on the student's own runs (needs varied-distance runs, e.g. 2/3/5 km) and record the timing for the NFR "< 3 s".
 - Offline behaviour tests; font bundling; try a RELEASE apk on the phone (open since 28 Oct); test plan and test cases
   (10-12 Nov); badges decision (9 Nov gate); report text fixes (FR/ML rows, see "Documents that lag behind the code").
+- Clean-up before any demo or usability test: delete the fake entries `test-a` .. `test-d` in `leaderboards/2026-W45` (Firebase
+  console) and put the runner's own W45 entry back to the real total (or delete it if there was no run this week).
 
 ## Requirements coverage (report Table 3.1, 21 rows) - check before every demo
 | Module | Status 4 Nov |
@@ -130,7 +139,7 @@ Test devices: realme C55 (phone) and Xiaomi Pad 6 (tablet). Write down their And
 | AI Performance Prediction (3) | Logic + Home card done (29 Oct, tests pass, card verified on device); lambda tuning and timing evidence still to do. **Report text does not match the implementation**: report says Linear Regression and >= 5 runs; plan is Riegel general estimate (>= 1 valid run of 2 km) + personal log-log regression with shrinkage (>= 5 valid runs, see "Prediction spec"). Rewrite these 3 rows + ML chapter, tell the supervisor on 13 Nov |
 | Progress Visualization (3) | History + details done (detail screen now also has a per-km pace trend chart, **which is not** the weekly/monthly chart the FR asks for). Home done and verified (this week, streak, prediction, recent runs). Weekly/monthly chart (Week | Month x Distance | Pace | Runs) done and verified on device 29 Oct; Month = last 30 days |
 | Event Discovery (4) | Done (date filter = 30/90-day ranges). Map zoom/recentre and Peninsular clustering verified on device 28-29 Oct |
-| Leaderboard (2) | Done, verified on device 29 Oct. Extras added 1-2 Nov (next-rank line, last-week chip, proportional bars): code done, NOT yet verified on device. Still collect test evidence with 2 accounts (two rows, own rank) for the test cases |
+| Leaderboard (2) | Done, verified on device 29 Oct. Extras added 1-2 Nov (next-rank line, last-week chip, proportional bars): verified on device 4 Nov. Still collect test evidence with 2 accounts (two rows, own rank) for the test cases |
 Added after the FR table was written and not found in `docs/FYP_Report_text.md` (26 Oct text): weekly goal, daily streak, Rank extras
 (next goal, last week, bars), Peninsular map clustering. Decide whether to add FR rows or describe them as extra features.
 NFR evidence still to collect: 2 s response, prediction < 3 s, "minimize data loss" (logout with unsynced runs, killed process).
@@ -165,7 +174,7 @@ Only 5 km and 10 km. Computed on the device, never stored. Pure functions in `do
 | 28 - 29 Oct | Rank and activity detail verified; logout warning done; design unified. Still open: try a RELEASE apk on the phone |
 | 30 Oct - 1 Nov | Done 29 Oct (ahead of plan): Home statistics (this week km, runs, daily streak); prediction pure functions + unit tests (Riegel + log-log fit with shrinkage toward 1.06, spec in "Prediction spec") |
 | 2 - 5 Nov | Weekly/monthly chart: done 29 Oct (ahead of plan) |
-| 6 - 9 Nov | Font bundling; fix FR/ML text in report; weekly goal done and tested on device 1 Nov (ahead of plan); Rank extras code done 1-2 Nov, device test pending. **9 Nov gate: badges only if prediction and charts work** |
+| 6 - 9 Nov | Font bundling; fix FR/ML text in report; weekly goal done and tested on device 1 Nov (ahead of plan); Rank extras done and tested on device 4 Nov. **9 Nov gate: badges only if prediction and charts work** |
 | 10 - 12 Nov | Test plan + test cases (traceability to FR), demo accounts and seeded data, demo script |
 | 13 Nov (Fri) | **System Preview** + test plan due. Feature freeze |
 | 14 - 15 Nov (weekend) | Usability test with 5-8 people (release apk) |
