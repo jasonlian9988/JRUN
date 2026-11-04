@@ -1,4 +1,4 @@
-# STATUS (as of 2026-11-04, checked against the code and `flutter test` 294/294)
+# STATUS (as of 2026-11-04, checked against the code and `flutter test` 302/302)
 
 Test devices: realme C55 (phone) and Xiaomi Pad 6 (tablet). Write down their Android versions for the report's test chapter.
 
@@ -38,7 +38,10 @@ Test devices: realme C55 (phone) and Xiaomi Pad 6 (tablet). Write down their And
 
 - **Activity detail redesign (28 Oct)**: full-bleed map behind a draggable sheet (same mechanic as Events), flat stat
   layout (Duration, Avg pace, Fastest split), per-km pace trend chart (`fl_chart`), Splits table with bars (normal = ink,
-  fastest = amber). **Verified on device 29 Oct.**
+  fastest = amber). **Verified on device 29 Oct.** 4 Nov fix (code done, not yet verified on device): the route was fitted to the
+  whole screen, so its lower part, the start marker and the OSM attribution were hidden behind the sheet; `StaticRouteMap` now fits the
+  route into the area above the sheet and below the back button row and lifts the attribution above the sheet (`routeCameraFit`,
+  `route_fit_test`).
 - **Rank (Sprint 4)**: weekly leaderboard (top 50, own place pinned when outside it, empty-week and error states,
   pull-to-refresh). **Verified on device 29 Oct** (student's report: "no problems"). Not individually confirmed, so do
   not claim them in the report without checking: two accounts showing two rows, the outside-top-50 pinned card (needs
@@ -59,7 +62,7 @@ Test devices: realme C55 (phone) and Xiaomi Pad 6 (tablet). Write down their And
   **Restyle (4 Nov, code done, NOT yet verified on device)**: the top list is one grouped white card with hairline dividers,
   solid gold/silver/bronze medal circles for rank values 1-3 (ties share a medal, `medalForRank`), amber bars for the leader
   and the runner and neutral bars for the rest, a skeleton card while loading, and the tab is capped at 600 px on tablets.
-  New `rank_list_card_test` (layout at 360/600/900 px, badge semantics); `flutter analyze` 0 errors, `flutter test` 294/294.
+  New `rank_list_card_test` (layout at 360/600/900 px, badge semantics); `flutter analyze` 0 errors, `flutter test` 302/302.
   White text on the bronze medal is about 4.4:1 (AA needs 4.5:1 for small text).
 - **Design unification (29 Oct)**: one look across the whole app. Barlow Condensed for page titles and numbers
   (`AppText.number(size)`), Plus Jakarta Sans for everything else (Lexend removed), `AppColors.muted` darkened to

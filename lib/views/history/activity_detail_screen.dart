@@ -13,6 +13,9 @@ import 'pace_trend_chart.dart';
 const _sheetPeek = 0.40;
 const _sheetFull = 0.92;
 
+/// Back button row over the top of the map (12 px padding + 44 px button).
+const _topBarHeight = 12.0 + 44.0;
+
 /// One saved run: a full-bleed route map behind a draggable sheet that
 /// peeks at the headline numbers and, dragged up, covers the map with the
 /// pace trend chart and the km splits. [activity] is shown immediately; the
@@ -66,28 +69,39 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> {
         );
 
         return Scaffold(
-          body: Stack(
-            children: [
-              Positioned.fill(child: StaticRouteMap(route: route)),
-              SafeArea(
-                bottom: false,
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-                  child: Row(
-                    children: [
-                      CircleIconButton(
-                        icon: Icons.arrow_back,
-                        tooltip: 'Back',
-                        onPressed: () => Navigator.of(context).pop(),
-                      ),
-                      const Spacer(),
-                      _SyncChip(pending: a.isPending),
-                    ],
+          body: LayoutBuilder(
+            builder: (context, box) => Stack(
+              children: [
+                // The sheet covers the bottom 40% and the buttons the top, so
+                // the route is fitted into what is left (start and end point
+                // used to disappear under the sheet).
+                Positioned.fill(
+                  child: StaticRouteMap(
+                    route: route,
+                    topCovered: MediaQuery.paddingOf(context).top + _topBarHeight,
+                    bottomCovered: box.maxHeight * _sheetPeek,
                   ),
                 ),
-              ),
-              _DetailSheet(activity: a, splits: splits, sheet: _sheet),
-            ],
+                SafeArea(
+                  bottom: false,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                    child: Row(
+                      children: [
+                        CircleIconButton(
+                          icon: Icons.arrow_back,
+                          tooltip: 'Back',
+                          onPressed: () => Navigator.of(context).pop(),
+                        ),
+                        const Spacer(),
+                        _SyncChip(pending: a.isPending),
+                      ],
+                    ),
+                  ),
+                ),
+                _DetailSheet(activity: a, splits: splits, sheet: _sheet),
+              ],
+            ),
           ),
         );
       },

@@ -95,7 +95,8 @@ View (widgets) -> ViewModel (ChangeNotifier) -> Repository / Service -> Firestor
 - `domain/run_detail.dart`: `kmSplits()` turns `splitSeconds` into per-km `KmSplit`
   rows (pace, partial-km flag), shared by the Splits table and the pace trend chart
   (`views/history/pace_trend_chart.dart`, `fl_chart`) on the activity detail screen.
-- `widgets/`: shared auth widgets, floating bottom nav, `route_maps.dart` (flutter_map),
+- `widgets/`: shared auth widgets, floating bottom nav, `route_maps.dart` (flutter_map; `StaticRouteMap(topCovered, bottomCovered)` fits the route into the part of the map
+  the back button row and the detail sheet leave free and lifts the OSM attribution above the sheet, `routeCameraFit`),
   `route_thumbnail.dart` (hand-drawn route preview, no tiles), `run_row.dart` (`RunRow`, flat run list row shared by
   Home and Run history), `stat_value.dart` (`StatValue`: number + unit that shrinks to fit instead of truncating;
   use it for every big number).
@@ -135,7 +136,7 @@ View (widgets) -> ViewModel (ChangeNotifier) -> Repository / Service -> Firestor
 - Tests in `test/`: `geo_utils_test`, `run_session_test`, `format_test`, `event_rules_test`,
   `event_regions_test`, `running_event_test`, `leaderboard_rules_test`, `rank_viewmodel_test`,
   `run_detail_test`, `sync_text_test`, `prediction_test`, `home_stats_test`, `home_viewmodel_test`, `home_format_test`,
-  `progress_chart_test`, `weekly_goal_test`, `user_profile_test`, `next_target_test`, `app_fonts_test`, `rank_list_card_test` (the only widget
+  `progress_chart_test`, `weekly_goal_test`, `user_profile_test`, `next_target_test`, `app_fonts_test`, `route_fit_test`, `rank_list_card_test` (the only widget
   test: layout at 360 / 600 / 900 px with long Chinese and Malay names, row and hairline right edges, own-row inset,
   badge semantics).
 

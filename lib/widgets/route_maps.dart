@@ -35,10 +35,16 @@ class _OsmAttribution extends StatelessWidget {
   }
 }
 
-Widget _withAttribution(Widget map) => Stack(
+/// [bottomInset] lifts the attribution above whatever covers the bottom of the
+/// map (the detail sheet), so it stays visible.
+Widget _withAttribution(Widget map, {double bottomInset = 0}) => Stack(
       children: [
         Positioned.fill(child: map),
-        const Positioned(left: 8, bottom: 8, child: _OsmAttribution()),
+        Positioned(
+          left: 8,
+          bottom: 8 + bottomInset,
+          child: const _OsmAttribution(),
+        ),
       ],
     );
 
@@ -136,25 +142,51 @@ class _LiveRouteMapState extends State<LiveRouteMap> {
   }
 }
 
-/// Non-interactive map for the activity detail page: fits the whole route.
+/// Camera fit for [StaticRouteMap]: the whole [route] inside the part of the
+/// map that nothing covers. [topCovered] is the height of the controls over
+/// the top of the map, [bottomCovered] the height of the sheet over the bottom.
+/// The extra 40 px above the sheet leave room for the OSM attribution.
+CameraFit routeCameraFit(
+  List<LatLng> route, {
+  double topCovered = 0,
+  double bottomCovered = 0,
+}) =>
+    CameraFit.bounds(
+      bounds: LatLngBounds.fromPoints(route),
+      padding: EdgeInsets.fromLTRB(36, topCovered + 20, 36, bottomCovered + 40),
+      maxZoom: 18,
+    );
+
+/// Non-interactive map for the activity detail page: fits the whole route into
+/// the part of the map that the back button row ([topCovered]) and the sheet
+/// ([bottomCovered]) leave free.
 class StaticRouteMap extends StatelessWidget {
-  const StaticRouteMap({super.key, required this.route});
+  const StaticRouteMap({
+    super.key,
+    required this.route,
+    this.topCovered = 0,
+    this.bottomCovered = 0,
+  });
 
   final List<LatLng> route;
+  final double topCovered;
+  final double bottomCovered;
 
   @override
   Widget build(BuildContext context) {
     final hasRoute = route.length >= 2;
     return _withAttribution(
       FlutterMap(
+        // A different size (rotation, split screen) needs a new fit.
+        key: ValueKey((topCovered, bottomCovered)),
         options: MapOptions(
           initialCenter: hasRoute ? route.first : _defaultCenter,
           initialZoom: 15,
           initialCameraFit: hasRoute
-              ? CameraFit.bounds(
-                  bounds: LatLngBounds.fromPoints(route),
-                  padding: const EdgeInsets.all(36),
-                  maxZoom: 18,
+              ? routeCameraFit(
+                  route,
+                  topCovered: topCovered,
+                  bottomCovered: bottomCovered,
                 )
               : null,
           interactionOptions:
@@ -191,6 +223,7 @@ class StaticRouteMap extends StatelessWidget {
             ),
         ],
       ),
+      bottomInset: bottomCovered,
     );
   }
 }
