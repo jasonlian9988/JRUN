@@ -1,4 +1,4 @@
-# STATUS (as of 2026-11-04, checked against the code and `flutter test` 302/302)
+# STATUS (as of 2026-11-11, checked against the code and `flutter test` 352/352)
 
 Test devices: realme C55 (phone) and Xiaomi Pad 6 (tablet). Write down their Android versions for the report's test chapter.
 
@@ -86,6 +86,25 @@ Test devices: realme C55 (phone) and Xiaomi Pad 6 (tablet). Write down their And
   fixed and covered by a test. `flutter analyze` 0 errors, `flutter test` 226/226. Renaming in Edit profile now also
   updates this week's leaderboard entry (`syncLeaderboardName`, found 1 Nov: the Rank tab kept the old name). The
   individual checklist items were not reported one by one.
+- **Motion pass (4 Nov, committed 11 Nov as `71c18fb`; the student reported on 11 Nov that the animations look fine on device, without a per-item report and without saying which device)**: small, consistent motion; no new dependency. `theme/app_motion.dart`
+  (`AppMotion`: 150 / 250 / 400 ms, easeOutCubic; `AppMotion.of` returns zero when Android "Remove animations" is on, read through
+  `MediaQuery.disableAnimationsOf`). `widgets/pressable_scale.dart`: scale 0.97 + a light haptic tick when a tap completes, on
+  `PillButton`, the bottom-nav Run button, `RunRow`, `EventCard` and the Events list buttons, the Home "Set a weekly goal" link and
+  the Progress Week|Month toggle and metric chips. `AnimatedFillBar` (Home goal bar and Rank bars: grow from 0 once, then move) and
+  `AnimatedNumber` (Home hero km: counts only when the value changes, never on the first build). The Progress chart area cross-fades
+  (250 ms) between period / metric / state at a fixed 190 px height. Not touched: `views/run/`, hold-to-finish, GPS and session code,
+  repositories, ViewModel logic, Firestore, the splits table, the Events map animation, `domain/`.
+  Deviations from the brief (deliberate): (1) `PressableScale` takes a builder instead of wrapping a child, so every InkWell / button
+  keeps its own ripple, tap area and semantics; (2) `PillButton` is the only shared pill, so the Run screen's Start / Retry buttons
+  get the press feedback too (no file in `views/run/` changed), and the two Events pills are wrapped inline; (3) switching charts is a
+  cross-fade, but new data for the SAME selection is left to fl_chart's own animation (no second one on top); (4) the hero number and
+  the goal bar change together over the same 400 ms and count as one transition.
+  Bug found by the new tests: `AnimatedSwitcher` threw "Duplicate keys found" when the user switched Distance -> Pace -> Distance
+  quickly (the leaving child with the same key is still in the Stack); each key change now gets a new generation number.
+  Tests: +50 (`app_motion_test`, `pressable_scale_test`, `pressable_sites_test`, `animated_number_test`, `animated_fill_bar_test`,
+  `progress_section_test`, 4 more in `rank_list_card_test`); `flutter analyze` 0 errors (10 info hints, none new), `flutter test`
+  352/352. Not individually confirmed on device: smoothness on the realme C55, and what Home does when the user comes back from a run (a
+  covered screen does not tick, so the bar and number should animate when Home is shown again; reasoned, not tested).
 
 ## Known problems (priority order)
 1. **Screen-off tracking: student re-tested on 28 Oct and reports no problems** (earlier it was unreliable on the
@@ -105,12 +124,12 @@ Test devices: realme C55 (phone) and Xiaomi Pad 6 (tablet). Write down their And
    median-of-5 -8..+5.5 % (n=3, true distance itself uncertain by a few % on a track). The
    200 m tests unfairly penalised the smoothing lag (fixed by tail flush). Needs 1+ km tests.
 4. No in-app notification permission request (permission_handler removed).
-5. **Fonts**: bundled 4 Nov. The 5 `.ttf` and 2 `OFL-*.txt` files are in `assets/fonts/` (valid TrueType headers, OFL texts present),
+5. **Fonts**: bundled and verified 4 Nov (resolved). The 5 `.ttf` and 2 `OFL-*.txt` files are in `assets/fonts/` (valid TrueType headers, OFL texts present),
    `main.dart` disables runtime fetching and `verifyBundledFonts` stops a debug build at start-up when a file is missing
    (seen working once, before the files were added). After adding the files the debug build starts and the Activity detail
-   screenshot shows Barlow Condensed numbers and Plus Jakarta Sans text. **Not yet reported**: the offline check in
-   `docs/FONTS.md` (uninstall, install, log in, airplane mode, force-stop, open every screen on the realme C55 and the
-   Xiaomi Pad 6). google_fonts alone would only log one line and silently use the system font (google_fonts_base.dart:107-109,
+   screenshot shows Barlow Condensed numbers and Plus Jakarta Sans text. **The offline check in `docs/FONTS.md` passed**
+   (student's report, 4 Nov: uninstall, install, log in, airplane mode, force-stop, every screen; the report did not say
+   which of the two devices). google_fonts alone would only log one line and silently use the system font (google_fonts_base.dart:107-109,
    179-201). Texts without an `AppText` style (two SnackBars, tooltips, the OSM attribution) stay in the system font.
 6. Logging out with unsynced offline activities loses them (rules reject unauthenticated writes).
    Mitigated and verified on device 29 Oct: the user is now warned and must confirm "Log out
@@ -134,10 +153,22 @@ Test devices: realme C55 (phone) and Xiaomi Pad 6 (tablet). Write down their And
   the risk this late in the schedule.
 - **Prediction:** logic (`domain/prediction.dart`) and Home card are DONE (unit tests pass, card verified on device 29 Oct). Still to do:
   tune `shrinkageLambda` by leave-one-out on the student's own runs (needs varied-distance runs, e.g. 2/3/5 km) and record the timing for the NFR "< 3 s".
-- Offline behaviour tests; font files (Known problem 5); try a RELEASE apk on the phone (open since 28 Oct); test plan and test cases
-  (10-12 Nov); badges decision (9 Nov gate); report text fixes (FR/ML rows, see "Documents that lag behind the code").
+- Offline behaviour tests (part of the release smoke test below). **RELEASE apk**: built 11 Nov 18:48 from the code that became `71c18fb`
+  (55.5 MB, SHA-1 starts `1a0547cd3e65`, signed with the debug key, about 7 min to build; Gradle warns that `firebase_auth` and `firebase_core`
+  still apply the Kotlin Gradle Plugin, which future Flutter versions will reject, so do not upgrade Flutter before the report).
+  NOT installed on a device yet. Smoke test still to do on both devices (list given to the student on 11 Nov): login, Run with permissions and
+  the foreground notification, offline run -> "Waiting to sync" -> sync, run detail route fit, Rank restyle, Events link, edit profile name -> Rank,
+  kill and reopen. Test plan and test cases (due 13 Nov) were not started on 11 Nov;
+  report text fixes (FR/ML rows, see "Documents that lag behind the code").
+- **Badges: decided 11 Nov NOT to build** (the student agreed). The 9 Nov gate had passed technically (prediction and charts work), but the
+  13 Nov feature freeze is two days away and badges have no FR row, no tests and no UI. Remove the badge mentions from the report.
 - Clean-up before any demo or usability test: delete the fake entries `test-a` .. `test-d` in `leaderboards/2026-W45` (Firebase
-  console) and put the runner's own W45 entry back to the real total (or delete it if there was no run this week).
+  console) and put the runner's own W45 entry back to the real total (or delete it if there was no run this week). Since 9 Nov W45 is
+  "Last week" in the Rank header chip, so the fake entries now also distort the last-week rank.
+- Demo data (checked 11 Nov): `tool/seed_events/events.json` has 16 events and the 2 `[TEST]` ones are past (hidden). The nearest upcoming
+  event is 2026-12-13 (Penang, status closed), so the 30-day filter is empty or nearly empty until early December and shows its empty
+  state. Add real events only; do not invent any. Prepare two verified accounts (A: fewer than 5 valid runs = General estimate, B: 5 or
+  more = Personal estimate) with runs in the current week, so the Rank tab has 2 rows.
 
 ## Requirements coverage (report Table 3.1, 21 rows) - check before every demo
 | Module | Status 4 Nov |
@@ -176,14 +207,14 @@ Only 5 km and 10 km. Computed on the device, never stored. Pure functions in `do
 - Report wording: "simple linear regression on log-transformed distance and time, with shrinkage towards the Riegel
   exponent". FR rows 742-744: keep "at least five valid runs" for the personalised estimate, add the Riegel general estimate.
 
-## Schedule (revised 28 Oct, progress marked 4 Nov)
+## Schedule (revised 28 Oct, progress marked 11 Nov)
 | Dates | Plan |
 |---|---|
-| 28 - 29 Oct | Rank and activity detail verified; logout warning done; design unified. Still open: try a RELEASE apk on the phone |
+| 28 - 29 Oct | Rank and activity detail verified; logout warning done; design unified. Release apk built 11 Nov; the smoke test on the devices is still open |
 | 30 Oct - 1 Nov | Done 29 Oct (ahead of plan): Home statistics (this week km, runs, daily streak); prediction pure functions + unit tests (Riegel + log-log fit with shrinkage toward 1.06, spec in "Prediction spec") |
 | 2 - 5 Nov | Weekly/monthly chart: done 29 Oct (ahead of plan) |
-| 6 - 9 Nov | Font bundling: code done 4 Nov, student adds the files and runs the offline check; fix FR/ML text in report; weekly goal done and tested on device 1 Nov (ahead of plan); Rank extras done and tested on device 4 Nov. **9 Nov gate: badges only if prediction and charts work** |
-| 10 - 12 Nov | Test plan + test cases (traceability to FR), demo accounts and seeded data, demo script |
+| 6 - 9 Nov | Font bundling done and offline check passed 4 Nov (ahead of plan); fix FR/ML text in report; weekly goal done and tested on device 1 Nov (ahead of plan); Rank extras done and tested on device 4 Nov. **9 Nov gate passed technically; on 11 Nov decided NOT to build badges** |
+| 10 - 12 Nov | Test plan + test cases (traceability to FR), demo accounts and seeded data, demo script. Progress 11 Nov: motion pass committed, release apk built; the rest not started |
 | 13 Nov (Fri) | **System Preview** + test plan due. Feature freeze |
 | 14 - 15 Nov (weekend) | Usability test with 5-8 people (release apk) |
 | 16 - 19 Nov | Bug fixes only; run the test cases and record results |

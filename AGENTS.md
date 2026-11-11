@@ -99,9 +99,24 @@ View (widgets) -> ViewModel (ChangeNotifier) -> Repository / Service -> Firestor
   the back button row and the detail sheet leave free and lifts the OSM attribution above the sheet, `routeCameraFit`),
   `route_thumbnail.dart` (hand-drawn route preview, no tiles), `run_row.dart` (`RunRow`, flat run list row shared by
   Home and Run history), `stat_value.dart` (`StatValue`: number + unit that shrinks to fit instead of truncating;
-  use it for every big number).
+  use it for every big number), `pressable_scale.dart` (`PressableScale`: press feedback, scale 0.97 + a light haptic tick when a tap
+  completes; builder API: the child passes the wrapped `onTap` to its own `InkWell` / button / `GestureDetector`, so the ripple,
+  the tap area and the semantics do not change; `onTap` null = disabled; a `PressableScale` inside another one claims the press),
+  `animated_number.dart` (`AnimatedNumber`: counts only when the value changes, the first build shows the final value),
+  `animated_fill_bar.dart` (`AnimatedFillBar`: progress bar that grows from 0 once and then moves to a new value; used by the Home
+  goal bar and the Rank bars).
 - `theme/`: `AppColors`, `AppText`, `AppTheme`, `app_fonts.dart` (`requiredFontFiles`, `missingFontFiles`, `verifyBundledFonts`;
-  a new font weight in `AppText` needs a file in `assets/fonts/`, a list entry and a row in `app_fonts_test`). `utils/`: `format.dart`, `validators.dart`.
+  a new font weight in `AppText` needs a file in `assets/fonts/`, a list entry and a row in `app_fonts_test`),
+  `app_motion.dart` (`AppMotion`: `short` 150 / `medium` 250 / `long` 400 ms, `curve` = easeOutCubic, and `AppMotion.of(context, d)`,
+  which returns `Duration.zero` when Android's "Remove animations" is on; it reads `MediaQuery.disableAnimationsOf`). `utils/`: `format.dart`, `validators.dart`.
+- Motion (motion pass, 4 Nov; rules in section 9): press feedback (`PressableScale`) on `PillButton` (so also the Run screen's Start /
+  Retry buttons), the Run button in the bottom nav, `RunRow`, `EventCard` and the Events list buttons, the Home "Set a weekly goal"
+  link and the Progress Week|Month toggle and metric chips. Moving values: Home hero km (`AnimatedNumber`), Home goal bar and Rank bars
+  (`AnimatedFillBar`). The Progress chart area (`views/home/progress_section.dart`, `_ChartArea`) is a fixed 190 px tall `AnimatedSwitcher`
+  cross-fade (`AppMotion.medium`), keyed by period + metric + state (no runs / no runs in the period / chart); new data for the same
+  selection keeps the same chart, so fl_chart animates it itself. Each change of the key gets a new generation number, because a leaving
+  child with the same key is still in the `Stack` until its fade ends and the `AnimatedSwitcher` would throw "Duplicate keys found".
+  Not animated on purpose: `views/run/`, the hold-to-finish control, the splits table, the Events map.
 - Events: `domain/malaysia_states.dart` (16 state codes), `domain/event_rules.dart`,
   `domain/event_regions.dart` (map regions, pin positions, `fitMapView`),
   `models/running_event.dart`, `repositories/event_repository.dart`,
@@ -136,9 +151,12 @@ View (widgets) -> ViewModel (ChangeNotifier) -> Repository / Service -> Firestor
 - Tests in `test/`: `geo_utils_test`, `run_session_test`, `format_test`, `event_rules_test`,
   `event_regions_test`, `running_event_test`, `leaderboard_rules_test`, `rank_viewmodel_test`,
   `run_detail_test`, `sync_text_test`, `prediction_test`, `home_stats_test`, `home_viewmodel_test`, `home_format_test`,
-  `progress_chart_test`, `weekly_goal_test`, `user_profile_test`, `next_target_test`, `app_fonts_test`, `route_fit_test`, `rank_list_card_test` (the only widget
-  test: layout at 360 / 600 / 900 px with long Chinese and Malay names, row and hairline right edges, own-row inset,
-  badge semantics).
+  `progress_chart_test`, `weekly_goal_test`, `user_profile_test`, `next_target_test`, `app_fonts_test`, `route_fit_test`.
+  Widget tests: `rank_list_card_test` (layout at 360 / 600 / 900 px with long Chinese and Malay names, row and hairline right edges,
+  own-row inset, badge semantics, bar animation and bars following their runner), and the motion tests `app_motion_test`,
+  `pressable_scale_test` (press, cancel, scroll, nested, disabled, haptic only on a completed tap), `pressable_sites_test` (the real
+  `PillButton`, bottom-nav Run button, `RunRow`, `EventCard` keep their tap, size and semantics), `animated_number_test`,
+  `animated_fill_bar_test`, `progress_section_test` (fixed chart height, cross-fade, quick switching, same-selection data).
 
 ## 6. Firestore (NoSQL; the ERD is a logical model)
 ```
@@ -208,7 +226,8 @@ Leaderboard rules (implemented in `domain/leaderboard_rules.dart` and `RankViewM
 - Bar under each row of the top list: width = row total / rank-1 total, clamped to 0..1 (`rankBarFraction`; null = no bar
   when the leader total is <= 0 or not finite), aligned with the avatar. Leader (rank 1) and own row `AppColors.primary`,
   every other bar `AppColors.outlineVariant`, track `AppColors.hairline`, decorative (`ExcludeSemantics`). Not drawn in
-  the pinned card (the leader is not in view).
+  the pinned card (the leader is not in view). Drawn by `AnimatedFillBar`: grows from 0 once when a row first appears and moves
+  when its total changes; rows are keyed by uid, so a bar follows its runner when the order changes.
 - Not built on purpose: bell icon, JRUN brand row, avatars/photos, friends, past weeks, per-run detail.
 - Display names are visible to every signed-in user (privacy note for the report / usability test consent).
 Rules summary: `signedIn()` = authenticated AND `email_verified`; users and their activities are
@@ -218,7 +237,7 @@ Known limitation: leaderboard totals are written by the client (no Cloud Functio
 they can be tampered with. Malaysian states are a Dart constant list, not a collection.
 Use `WriteBatch`, not transactions (transactions need to be online).
 
-## 7. Design system ("Kinetic Amber", see `docs/DESIGN.md` and `docs/design/*.html`)
+## 7. Design system ("Kinetic Amber"; `docs/DESIGN.md` and the Stitch HTML mock-ups are not in this repository, so the values below and `lib/theme/` are the source of truth)
 Colors: canvas `#FAF7F1`, surface `#FFFFFF`, tint `#FDEFE2`, amber primary `#DE8A46`,
 dark amber (text links) `#914C09`, sage `#4E9F6E`, coral `#E06D53` (**only** pause/stop/warnings), leaderboard medals `#D9A91E` / `#A7ADB4` / `#A8693A`,
 ink `#2B2420`, muted `#6B6158` (darkened 29 Oct), error `#BA1A1A`. Fonts (revised 29 Oct): Barlow
@@ -228,18 +247,18 @@ back button use it too. The app caps the system font scale at 1.15 (`main.dart`)
 badges, "GPS" and the map's sea label are uppercase. Bar charts: normal bars ink, the highlighted bar
 (today / fastest split) amber. Sections on Home and detail screens are flat (hairlines, no cards).
 Pill buttons (56 px), cards radius ~24, inputs radius 16.
-Use `AppColors` / `AppText`; do not hard-code colors. The HTML mock-ups are **references**:
+Use `AppColors` / `AppText`; do not hard-code colors. The Stitch mock-ups (not in this repo) were **references**:
 several mock-ups contain features that do NOT exist and must not be built (see section 8).
 
 ## 8. Scope decisions
 Weekly challenges (server-defined, same task for everyone) are removed: not possible on Spark without Cloud Functions.
 Decided 28 Oct and now implemented: a **personal weekly distance goal** (optional `users.weeklyGoalKm`, set in the profile form, progress on
 Home; implemented 1 Nov, device test passed) and a **daily-run streak** (derived on device from activities, Malaysia dates; shown in
-the Home statistics, verified 29 Oct). **Badges**: decision gate 9 Nov (only if prediction and charts already work); derived on device,
-not stored. Always call it a "weekly goal", never a "challenge".
+the Home statistics, verified 29 Oct). **Badges**: decided 11 Nov NOT to build (too close to the 13 Nov freeze; no FR row, no tests, no UI); do not start them.
+Always call the goal a "weekly goal", never a "challenge".
 Removed on purpose: avatar upload, Google sign-in, phone
 verification, shop/orders/e-tickets, third-party tracking apps, email change, settings
-page, calories, heart rate, sharing, bookmarks, elevation, "GPS verified", route naming.
+page, calories, heart rate, sharing, bookmarks, elevation, "GPS verified", route naming, badges.
 Splits are in scope (km | pace | bar; no elevation column).
 
 ## 9. Conventions
@@ -248,6 +267,15 @@ Splits are in scope (km | pace | bar; no elevation column).
 - Add or update unit tests for any change in `domain/` or `utils/`.
 - The pubspec package name is `JRun` (mixed case), so test imports must be `package:JRun/...`, **not** `package:jrun/...`
   (this broke the Rank and prediction tests once each).
+- Motion: take durations and the curve only from `AppMotion` and read every duration through `AppMotion.of(context, d)`, so Android's
+  "Remove animations" makes it instant. An animation is a transition only: it never delays data, nothing loops, there is at most
+  one animation at a time on a screen (a number and the bar that shows the same value count as one), and no `AnimationController`
+  is created in `build`. Prefer implicit widgets (`TweenAnimationBuilder`, `AnimatedScale`, `AnimatedSwitcher`). Press feedback is
+  `PressableScale` with its builder API; do not wrap an `InkWell` or button from the outside, and do not use it on text fields, the map,
+  `views/run/` or the hold-to-finish control. A number or bar moves on a CHANGE only (a number's first build shows the final value, a
+  bar grows from 0 once). A new animated widget needs a widget test, including one with reduced motion
+  (`MediaQuery.copyWith(disableAnimations: true)`); do not use `pumpAndSettle` (pump explicit durations; a controller is only done
+  after MORE than its duration, so pump 16 ms extra).
 - Commit style: `feat(scope): ...`, `fix(scope): ...`. Do not commit unless asked.
 - Keep `docs/` in sync: when you change a data field or a class, tell the student which
   diagram/report sections need updating (class diagram, ERD, data dictionary).
