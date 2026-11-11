@@ -10,6 +10,7 @@ import '../../utils/event_format.dart';
 import '../../utils/link_opener.dart';
 import '../../viewmodels/events_viewmodel.dart';
 import '../../widgets/auth_widgets.dart';
+import '../../widgets/pressable_scale.dart';
 import 'event_detail_screen.dart' show openEventDetail;
 import 'event_widgets.dart';
 
@@ -218,46 +219,52 @@ class EventListCard extends StatelessWidget {
                 ),
                 const SizedBox(width: 12),
                 if (isOpen && registerUrl.isNotEmpty)
-                  ElevatedButton(
-                    onPressed: () => openExternalLink(context, registerUrl),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.primary,
-                      foregroundColor: Colors.white,
-                      elevation: 0,
-                      minimumSize: const Size(0, 40),
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      shape: const StadiumBorder(),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text('Register',
-                            style: AppText.labelAction.copyWith(fontSize: 13)),
-                        const SizedBox(width: 6),
-                        const Icon(Icons.arrow_forward, size: 16),
-                      ],
+                  PressableScale(
+                    onTap: () => openExternalLink(context, registerUrl),
+                    builder: (context, tap) => ElevatedButton(
+                      onPressed: tap,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.primary,
+                        foregroundColor: Colors.white,
+                        elevation: 0,
+                        minimumSize: const Size(0, 40),
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        shape: const StadiumBorder(),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text('Register',
+                              style: AppText.labelAction.copyWith(fontSize: 13)),
+                          const SizedBox(width: 6),
+                          const Icon(Icons.arrow_forward, size: 16),
+                        ],
+                      ),
                     ),
                   )
                 else
-                  OutlinedButton(
-                    onPressed: openDetail,
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: AppColors.primaryDark,
-                      backgroundColor: AppColors.surfaceLow,
-                      side: const BorderSide(color: AppColors.avatarBorder),
-                      minimumSize: const Size(0, 40),
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      shape: const StadiumBorder(),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text('Details',
-                            style: AppText.labelAction.copyWith(
-                                fontSize: 13, color: AppColors.primaryDark)),
-                        const SizedBox(width: 4),
-                        const Icon(Icons.chevron_right, size: 18),
-                      ],
+                  PressableScale(
+                    onTap: openDetail,
+                    builder: (context, tap) => OutlinedButton(
+                      onPressed: tap,
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: AppColors.primaryDark,
+                        backgroundColor: AppColors.surfaceLow,
+                        side: const BorderSide(color: AppColors.avatarBorder),
+                        minimumSize: const Size(0, 40),
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        shape: const StadiumBorder(),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text('Details',
+                              style: AppText.labelAction.copyWith(
+                                  fontSize: 13, color: AppColors.primaryDark)),
+                          const SizedBox(width: 4),
+                          const Icon(Icons.chevron_right, size: 18),
+                        ],
+                      ),
                     ),
                   ),
               ],
@@ -367,17 +374,21 @@ class EmptyEventsState extends StatelessWidget {
           PillButton(label: 'Clear filters', onPressed: vm.clearFilters),
           const SizedBox(height: 12),
         ],
-        OutlinedButton.icon(
-          onPressed: () => showRegionSheet(context, vm),
-          icon: const Icon(Icons.explore_outlined, size: 20),
-          label: Text('Browse other states',
-              style: AppText.labelAction.copyWith(color: AppColors.primaryDark)),
-          style: OutlinedButton.styleFrom(
-            foregroundColor: AppColors.primaryDark,
-            backgroundColor: AppColors.tint,
-            side: const BorderSide(color: AppColors.avatarBorder),
-            minimumSize: const Size.fromHeight(56),
-            shape: const StadiumBorder(),
+        PressableScale(
+          onTap: () => showRegionSheet(context, vm),
+          builder: (context, tap) => OutlinedButton.icon(
+            onPressed: tap,
+            icon: const Icon(Icons.explore_outlined, size: 20),
+            label: Text('Browse other states',
+                style: AppText.labelAction
+                    .copyWith(color: AppColors.primaryDark)),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: AppColors.primaryDark,
+              backgroundColor: AppColors.tint,
+              side: const BorderSide(color: AppColors.avatarBorder),
+              minimumSize: const Size.fromHeight(56),
+              shape: const StadiumBorder(),
+            ),
           ),
         ),
         const SizedBox(height: 20),

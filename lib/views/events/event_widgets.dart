@@ -3,6 +3,7 @@ import '../../domain/event_rules.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_text.dart';
 import '../../utils/event_format.dart';
+import '../../widgets/pressable_scale.dart';
 
 // Pre-computed 12% tints (no withOpacity), matching AppColors' convention.
 const _sageTint = Color(0x1F4E9F6E); // secondary @ 12%
@@ -67,30 +68,34 @@ class EventCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(24),
-        boxShadow: AppShadows.card,
-      ),
-      child: Material(
-        color: AppColors.surface,
-        clipBehavior: Clip.antiAlias,
-        shape: RoundedRectangleBorder(
+    // Only a card that can be tapped gets press feedback (onTap null: none).
+    return PressableScale(
+      onTap: onTap,
+      builder: (context, tap) => DecoratedBox(
+        decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(24),
-          side: const BorderSide(color: AppColors.amberBorder),
+          boxShadow: AppShadows.card,
         ),
-        child: InkWell(
-          onTap: onTap,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (showBanner) EventImageBanner(url: imageUrl),
-              Padding(
-                padding: padding ?? const EdgeInsets.all(14),
-                child: child,
-              ),
-            ],
+        child: Material(
+          color: AppColors.surface,
+          clipBehavior: Clip.antiAlias,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(24),
+            side: const BorderSide(color: AppColors.amberBorder),
+          ),
+          child: InkWell(
+            onTap: tap,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (showBanner) EventImageBanner(url: imageUrl),
+                Padding(
+                  padding: padding ?? const EdgeInsets.all(14),
+                  child: child,
+                ),
+              ],
+            ),
           ),
         ),
       ),

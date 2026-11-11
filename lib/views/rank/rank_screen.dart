@@ -8,6 +8,7 @@ import '../../utils/format.dart';
 import '../../utils/rank_format.dart';
 import '../../viewmodels/profile_store.dart';
 import '../../viewmodels/rank_viewmodel.dart';
+import '../../widgets/animated_fill_bar.dart';
 import '../../widgets/auth_widgets.dart';
 import '../../widgets/stat_value.dart';
 
@@ -333,6 +334,7 @@ class RankListCard extends StatelessWidget {
         children: [
           for (var i = 0; i < rows.length; i++) ...[
             _RankRow(
+              key: ValueKey(rows[i].uid),
               row: rows[i],
               isMe: rows[i].uid == myUid,
               hint: rows[i].uid == myUid ? hint : null,
@@ -431,6 +433,7 @@ class _SkeletonRow extends StatelessWidget {
 
 class _RankRow extends StatelessWidget {
   const _RankRow({
+    super.key,
     required this.row,
     required this.isMe,
     this.hint,
@@ -494,7 +497,7 @@ class _RankRow extends StatelessWidget {
           // Starts under the avatar, like the divider.
           Padding(
             padding: const EdgeInsets.only(left: _badgeColumn),
-            child: _ProportionBar(
+            child: AnimatedFillBar(
               fraction: barFraction!,
               color: row.rank == 1 || isMe
                   ? AppColors.primary
@@ -524,42 +527,6 @@ class _RankRow extends StatelessWidget {
         border: Border.all(color: AppColors.primary, width: 1.5),
       ),
       child: content,
-    );
-  }
-}
-
-/// 4 px bar under a row: how far this runner is from the leader. Decorative,
-/// so it is hidden from screen readers (the distance is already read out).
-class _ProportionBar extends StatelessWidget {
-  const _ProportionBar({required this.fraction, required this.color});
-
-  final double fraction;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return ExcludeSemantics(
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(999),
-        child: SizedBox(
-          height: 4,
-          child: Stack(
-            children: [
-              const Positioned.fill(
-                child: ColoredBox(color: AppColors.hairline),
-              ),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: FractionallySizedBox(
-                  widthFactor: fraction.clamp(0.0, 1.0).toDouble(),
-                  heightFactor: 1,
-                  child: ColoredBox(color: color),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
     );
   }
 }

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_text.dart';
+import 'pressable_scale.dart';
 
 /// Floating bottom navigation capsule from the History / Profile mock-ups.
 /// Slots: Home, Events, [Run - elevated centre action], Rank, Profile.
@@ -167,24 +168,27 @@ class _RunButton extends StatelessWidget {
         Semantics(
           button: true,
           label: 'Run',
-          child: GestureDetector(
+          child: PressableScale(
             onTap: onTap,
-            child: Container(
-              width: 56,
-              height: 56,
-              decoration: const BoxDecoration(
-                color: AppColors.primary,
-                shape: BoxShape.circle,
-                boxShadow: [
-                  BoxShadow(
-                    color: Color(0x66DE8A46),
-                    offset: Offset(0, 8),
-                    blurRadius: 20,
-                  ),
-                ],
+            builder: (context, tap) => GestureDetector(
+              onTap: tap,
+              child: Container(
+                width: 56,
+                height: 56,
+                decoration: const BoxDecoration(
+                  color: AppColors.primary,
+                  shape: BoxShape.circle,
+                  boxShadow: [
+                    BoxShadow(
+                      color: Color(0x66DE8A46),
+                      offset: Offset(0, 8),
+                      blurRadius: 20,
+                    ),
+                  ],
+                ),
+                child: const Icon(Icons.play_arrow_rounded,
+                    size: 32, color: Colors.white),
               ),
-              child: const Icon(Icons.play_arrow_rounded,
-                  size: 32, color: Colors.white),
             ),
           ),
         ),

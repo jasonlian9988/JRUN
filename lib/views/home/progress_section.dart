@@ -3,10 +3,12 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../domain/progress_chart.dart';
 import '../../theme/app_colors.dart';
+import '../../theme/app_motion.dart';
 import '../../theme/app_text.dart';
 import '../../utils/format.dart';
 import '../../utils/home_format.dart';
 import '../../viewmodels/home_viewmodel.dart';
+import '../../widgets/pressable_scale.dart';
 
 const _chartHeight = 190.0;
 
@@ -19,15 +21,19 @@ class ProgressSection extends StatelessWidget {
     final vm = context.watch<HomeViewModel>();
     final series = vm.progress;
 
+    final String state;
     final Widget body;
     if (!vm.hasRuns) {
+      state = 'no-runs';
       body = const _Message('Your chart will appear after your first run.');
     } else if (series.isEmpty) {
+      state = 'empty-period';
       body = const _Message('No runs in this period.');
-    } else if (vm.metric == ProgressMetric.pace) {
-      body = _PaceChart(series: series);
     } else {
-      body = _BarProgress(series: series, metric: vm.metric);
+      state = 'chart';
+      body = vm.metric == ProgressMetric.pace
+          ? _PaceChart(series: series)
+          : _BarProgress(series: series, metric: vm.metric);
     }
 
     return Column(
@@ -69,8 +75,57 @@ class ProgressSection extends StatelessWidget {
             child: Text(progressSummary(series, vm.metric),
                 style: AppText.bodySm),
           ),
-        body,
+        _ChartArea(
+          switchKey: '${vm.period.name}-${vm.metric.name}-$state',
+          child: body,
+        ),
       ],
+    );
+  }
+}
+
+/// The chart, or a short message, in a box of one fixed height so that
+/// switching between them moves nothing. A new [switchKey] (another period,
+/// metric or kind of content) fades the old content out and the new one in.
+/// New data under the same key keeps the same chart, so fl_chart animates the
+/// bars itself and no second animation is added on top.
+class _ChartArea extends StatefulWidget {
+  const _ChartArea({required this.switchKey, required this.child});
+
+  final String switchKey;
+  final Widget child;
+
+  @override
+  State<_ChartArea> createState() => _ChartAreaState();
+}
+
+class _ChartAreaState extends State<_ChartArea> {
+  // AnimatedSwitcher keeps a leaving child in the tree until its fade is done.
+  // Going back to a selection that is still fading out would then put two
+  // children with the same key side by side (a debug assertion), so every
+  // change of switchKey gets a key of its own.
+  int _generation = 0;
+
+  @override
+  void didUpdateWidget(_ChartArea oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.switchKey != widget.switchKey) _generation++;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: _chartHeight,
+      child: AnimatedSwitcher(
+        duration: AppMotion.of(context, AppMotion.medium),
+        switchInCurve: AppMotion.curve,
+        switchOutCurve: AppMotion.curve,
+        layoutBuilder: (current, previous) => Stack(
+          alignment: Alignment.topLeft,
+          children: [...previous, ?current],
+        ),
+        child: KeyedSubtree(key: ValueKey(_generation), child: widget.child),
+      ),
     );
   }
 }
@@ -132,20 +187,23 @@ class _Segment extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
+    return PressableScale(
       onTap: onTap,
-      behavior: HitTestBehavior.opaque,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-        decoration: BoxDecoration(
-          color: selected ? AppColors.surface : Colors.transparent,
-          borderRadius: BorderRadius.circular(999),
-        ),
-        child: Text(
-          label,
-          style: AppText.labelUnit.copyWith(
-            fontWeight: FontWeight.w600,
-            color: selected ? AppColors.ink : AppColors.muted,
+      builder: (context, tap) => GestureDetector(
+        onTap: tap,
+        behavior: HitTestBehavior.opaque,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+          decoration: BoxDecoration(
+            color: selected ? AppColors.surface : Colors.transparent,
+            borderRadius: BorderRadius.circular(999),
+          ),
+          child: Text(
+            label,
+            style: AppText.labelUnit.copyWith(
+              fontWeight: FontWeight.w600,
+              color: selected ? AppColors.ink : AppColors.muted,
+            ),
           ),
         ),
       ),
@@ -166,22 +224,25 @@ class _MetricChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
+    return PressableScale(
       onTap: onTap,
-      behavior: HitTestBehavior.opaque,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-        decoration: BoxDecoration(
-          color: selected ? AppColors.ink : AppColors.surface,
-          borderRadius: BorderRadius.circular(999),
-          border: Border.all(
-              color: selected ? AppColors.ink : AppColors.hairline),
-        ),
-        child: Text(
-          label,
-          style: AppText.labelUnit.copyWith(
-            fontWeight: FontWeight.w600,
-            color: selected ? Colors.white : AppColors.ink,
+      builder: (context, tap) => GestureDetector(
+        onTap: tap,
+        behavior: HitTestBehavior.opaque,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+          decoration: BoxDecoration(
+            color: selected ? AppColors.ink : AppColors.surface,
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(
+                color: selected ? AppColors.ink : AppColors.hairline),
+          ),
+          child: Text(
+            label,
+            style: AppText.labelUnit.copyWith(
+              fontWeight: FontWeight.w600,
+              color: selected ? Colors.white : AppColors.ink,
+            ),
           ),
         ),
       ),

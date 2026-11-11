@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_text.dart';
+import 'pressable_scale.dart';
 
 /// "JRun" pill shown at the top of the auth screens.
 /// Needs assets/images/logo.png declared in pubspec.yaml.
@@ -174,39 +175,43 @@ class PillButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(999),
-        boxShadow: AppShadows.button,
-      ),
-      child: ElevatedButton(
-        onPressed: loading ? null : onPressed,
-        style: ElevatedButton.styleFrom(
-          backgroundColor: AppColors.primary,
-          foregroundColor: Colors.white,
-          disabledBackgroundColor: AppColors.primary,
-          disabledForegroundColor: Colors.white,
-          elevation: 0,
-          minimumSize: const Size.fromHeight(56),
-          shape: const StadiumBorder(),
+    return PressableScale(
+      // Disabled while loading, like the button itself.
+      onTap: loading ? null : onPressed,
+      builder: (context, tap) => Container(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(999),
+          boxShadow: AppShadows.button,
         ),
-        child: loading
-            ? const SizedBox(
-                width: 22,
-                height: 22,
-                child: CircularProgressIndicator(
-                    strokeWidth: 2.5, color: Colors.white),
-              )
-            : Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(label, style: AppText.labelAction),
-                  if (trailingIcon != null) ...[
-                    const SizedBox(width: 8),
-                    Icon(trailingIcon, size: 18, color: Colors.white),
+        child: ElevatedButton(
+          onPressed: tap,
+          style: ElevatedButton.styleFrom(
+            backgroundColor: AppColors.primary,
+            foregroundColor: Colors.white,
+            disabledBackgroundColor: AppColors.primary,
+            disabledForegroundColor: Colors.white,
+            elevation: 0,
+            minimumSize: const Size.fromHeight(56),
+            shape: const StadiumBorder(),
+          ),
+          child: loading
+              ? const SizedBox(
+                  width: 22,
+                  height: 22,
+                  child: CircularProgressIndicator(
+                      strokeWidth: 2.5, color: Colors.white),
+                )
+              : Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(label, style: AppText.labelAction),
+                    if (trailingIcon != null) ...[
+                      const SizedBox(width: 8),
+                      Icon(trailingIcon, size: 18, color: Colors.white),
+                    ],
                   ],
-                ],
-              ),
+                ),
+        ),
       ),
     );
   }

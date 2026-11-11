@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:JRun/domain/leaderboard_rules.dart';
 import 'package:JRun/models/leaderboard_entry.dart';
 import 'package:JRun/theme/app_colors.dart';
+import 'package:JRun/theme/app_motion.dart';
 import 'package:JRun/widgets/stat_value.dart';
 import 'package:JRun/views/rank/rank_screen.dart';
 
@@ -23,12 +24,23 @@ List<RankedEntry> _rows() => rankEntries([
   e('d', 'Siti', 5),
 ]);
 
-Future<void> _pump(WidgetTester tester, double width, Widget child) async {
+Future<void> _pump(
+  WidgetTester tester,
+  double width,
+  Widget child, {
+  bool disableAnimations = false,
+}) async {
   tester.view.physicalSize = Size(width, 1000);
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.reset);
   await tester.pumpWidget(
     MaterialApp(
+      builder: (context, app) => MediaQuery(
+        data: MediaQuery.of(
+          context,
+        ).copyWith(disableAnimations: disableAnimations),
+        child: app!,
+      ),
       home: Scaffold(
         body: SingleChildScrollView(
           padding: const EdgeInsets.all(16),
@@ -38,6 +50,21 @@ Future<void> _pump(WidgetTester tester, double width, Widget child) async {
     ),
   );
   await tester.pump();
+}
+
+/// How much of its track each bar covers right now, row by row.
+List<double> _bars(WidgetTester tester) => [
+  for (final w in tester.widgetList<FractionallySizedBox>(
+    find.byType(FractionallySizedBox),
+  ))
+    w.widthFactor!,
+];
+
+/// Lets the bars finish (a controller is only done when more than its
+/// duration has passed).
+Future<void> _finishBars(WidgetTester tester) async {
+  await tester.pump(AppMotion.long);
+  await tester.pump(const Duration(milliseconds: 16));
 }
 
 void main() {
@@ -77,6 +104,94 @@ void main() {
     testWidgets('empty list still builds', (tester) async {
       await _pump(tester, 360, const RankListCard(rows: [], myUid: 'x'));
       expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('RankListCard bars move', () {
+    testWidgets('they grow from 0 when the list first appears', (tester) async {
+      final rows = rankEntries([e('a', 'A', 20), e('b', 'B', 10)]);
+      await _pump(
+        tester,
+        360,
+        RankListCard(rows: rows, myUid: 'x', leaderTotalKm: 20),
+      );
+      expect(_bars(tester), [0.0, 0.0]);
+
+      await tester.pump(const Duration(milliseconds: 150));
+      final mid = _bars(tester);
+      expect(mid[0], inExclusiveRange(0.0, 1.0));
+      expect(mid[1], inExclusiveRange(0.0, 0.5));
+
+      await _finishBars(tester);
+      expect(_bars(tester), [closeTo(1.0, 1e-9), closeTo(0.5, 1e-9)]);
+      expect(tester.hasRunningAnimations, isFalse);
+    });
+
+    testWidgets('a bar keeps following its runner when the order changes', (
+      tester,
+    ) async {
+      final before = rankEntries([e('a', 'A', 20), e('b', 'B', 10)]);
+      await _pump(
+        tester,
+        360,
+        RankListCard(rows: before, myUid: 'x', leaderTotalKm: 20),
+      );
+      await _finishBars(tester); // a: 1.0, b: 0.5
+
+      // b overtakes a: b is now the first row.
+      final after = rankEntries([e('b', 'B', 30), e('a', 'A', 20)]);
+      await _pump(
+        tester,
+        360,
+        RankListCard(rows: after, myUid: 'x', leaderTotalKm: 30),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+      final mid = _bars(tester);
+      expect(mid[0], inExclusiveRange(0.5, 1.0), reason: 'b grows from 0.5 to 1');
+      expect(
+        mid[1],
+        inExclusiveRange(2 / 3, 1.0),
+        reason: 'a shrinks from 1 to 2/3',
+      );
+      await _finishBars(tester);
+      expect(_bars(tester), [closeTo(1.0, 1e-9), closeTo(2 / 3, 1e-9)]);
+    });
+
+    testWidgets('a refresh with the same totals does not move anything', (
+      tester,
+    ) async {
+      final rows = rankEntries([e('a', 'A', 20), e('b', 'B', 10)]);
+      await _pump(
+        tester,
+        360,
+        RankListCard(rows: rows, myUid: 'x', leaderTotalKm: 20),
+      );
+      await _finishBars(tester);
+      await _pump(
+        tester,
+        360,
+        RankListCard(
+          rows: rankEntries([e('a', 'A', 20), e('b', 'B', 10)]),
+          myUid: 'x',
+          leaderTotalKm: 20,
+        ),
+      );
+      expect(tester.hasRunningAnimations, isFalse);
+      expect(_bars(tester), [closeTo(1.0, 1e-9), closeTo(0.5, 1e-9)]);
+    });
+
+    testWidgets('with "Remove animations" the bars are full at once', (
+      tester,
+    ) async {
+      final rows = rankEntries([e('a', 'A', 20), e('b', 'B', 10)]);
+      await _pump(
+        tester,
+        360,
+        RankListCard(rows: rows, myUid: 'x', leaderTotalKm: 20),
+        disableAnimations: true,
+      );
+      expect(_bars(tester), [closeTo(1.0, 1e-9), closeTo(0.5, 1e-9)]);
+      expect(tester.hasRunningAnimations, isFalse);
     });
   });
 

@@ -9,7 +9,10 @@ import '../../utils/rank_format.dart';
 import '../../viewmodels/home_viewmodel.dart';
 import '../../viewmodels/profile_store.dart';
 import '../../domain/weekly_goal.dart';
+import '../../widgets/animated_fill_bar.dart';
+import '../../widgets/animated_number.dart';
 import '../../widgets/auth_widgets.dart';
+import '../../widgets/pressable_scale.dart';
 import '../../widgets/run_row.dart';
 import '../../widgets/stat_value.dart';
 import '../history/activity_detail_screen.dart';
@@ -137,11 +140,14 @@ class _WeekSection extends StatelessWidget {
           title: 'This week',
           trailing: Text(weekRangeLabel(vm.week), style: AppText.bodySm),
         ),
-        StatValue(
-          value: w.totalKm.toStringAsFixed(1),
-          valueStyle: AppText.number(72),
-          unit: 'km',
-          unitStyle: AppText.number(24, color: AppColors.muted),
+        AnimatedNumber(
+          value: w.totalKm,
+          builder: (context, km) => StatValue(
+            value: km.toStringAsFixed(1),
+            valueStyle: AppText.number(72),
+            unit: 'km',
+            unitStyle: AppText.number(24, color: AppColors.muted),
+          ),
         ),
         const SizedBox(height: 8),
         _GoalRow(weekKm: w.totalKm, goalKm: goalKm),
@@ -214,19 +220,22 @@ class _GoalRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final goal = goalKm;
     if (goal == null) {
-      return InkWell(
+      return PressableScale(
         onTap: () => openEditProfile(context),
-        borderRadius: BorderRadius.circular(8),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 10),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text('Set a weekly goal', style: AppText.link),
-              const SizedBox(width: 2),
-              const Icon(Icons.chevron_right,
-                  size: 18, color: AppColors.primaryDark),
-            ],
+        builder: (context, tap) => InkWell(
+          onTap: tap,
+          borderRadius: BorderRadius.circular(8),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 10),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text('Set a weekly goal', style: AppText.link),
+                const SizedBox(width: 2),
+                const Icon(Icons.chevron_right,
+                    size: 18, color: AppColors.primaryDark),
+              ],
+            ),
           ),
         ),
       );
@@ -237,18 +246,7 @@ class _GoalRow extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        ClipRRect(
-          borderRadius: BorderRadius.circular(999),
-          child: Stack(
-            children: [
-              Container(height: 6, color: AppColors.hairline),
-              FractionallySizedBox(
-                widthFactor: p.fraction,
-                child: Container(height: 6, color: color),
-              ),
-            ],
-          ),
-        ),
+        AnimatedFillBar(fraction: p.fraction, color: color, height: 6),
         const SizedBox(height: 6),
         FittedBox(
           fit: BoxFit.scaleDown,
