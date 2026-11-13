@@ -1,4 +1,4 @@
-# STATUS (as of 2026-11-11, checked against the code and `flutter test` 352/352)
+# STATUS (as of 2026-11-13, checked against the code and `flutter test` 396/396)
 
 Test devices: realme C55 (phone) and Xiaomi Pad 6 (tablet). Write down their Android versions for the report's test chapter.
 
@@ -105,6 +105,19 @@ Test devices: realme C55 (phone) and Xiaomi Pad 6 (tablet). Write down their And
   `progress_section_test`, 4 more in `rank_list_card_test`); `flutter analyze` 0 errors (10 info hints, none new), `flutter test`
   352/352. Not individually confirmed on device: smoothness on the realme C55, and what Home does when the user comes back from a run (a
   covered screen does not tick, so the bar and number should animate when Home is shown again; reasoned, not tested).
+- **Run review step (13 Nov, branch `feature/run-review`, NOT committed, NOT verified on device)**: "hold Finish" no longer saves at once. The run is
+  stopped and shown on the activity detail screen in preview mode ("Review run" chip, no back button, a bottom bar with hint lines, "Save run" and
+  "Discard"). `RunViewModel` has a new phase `review`: `finish()` stops tracking and keeps the run (`pendingActivity`, id ''), `confirmSave()` /
+  `retrySave()` write it and only act in `review` / `saveFailed` (a second call while `saving` writes nothing; before, a second `retrySave()` could
+  write the run twice), `discard()` writes nothing and is ignored while a save is in flight. A failed save keeps the run: error text, "Retry save",
+  "Discard". Discard (the button, or back in `review` / `saveFailed`) asks "Discard this run?"; back while `saving` is ignored. The too-short dialog
+  is unchanged; the leave-while-running dialog only changed its last sentence to "Hold Finish to review and save it instead." Hints (`domain/run_review.dart` `reviewHints`, texts in `utils/run_review_text.dart`; they only
+  inform and never block saving): unusually fast (under 150 s/km), very slow (over 720 s/km), under 1 km (not used for predictions); the limits are
+  the prediction's own constants. Not touched: `run_session.dart`, `location_tracking_service.dart`, `ActivityRepository.saveActivity`, Firestore
+  rules, models, other tabs. Tests: +44 (`run_review_test` 16, `run_viewmodel_test` 17, `activity_detail_preview_test` 11). Mutation checks showed the
+  tests catch a removed phase guard, a write at finish, the phase set after the stream cancel, a discard during a save, a preview that creates the
+  repository, and off-by-one limits. `flutter analyze` 0 errors (10 info hints, none new), `flutter test` 396/396. Side effects to know: the phase stays
+  `saving` after a successful save (the screen then moves on), and the saved run stays in `pendingActivity` until the screen is disposed.
 
 ## Known problems (priority order)
 1. **Screen-off tracking: student re-tested on 28 Oct and reports no problems** (earlier it was unreliable on the
@@ -135,7 +148,9 @@ Test devices: realme C55 (phone) and Xiaomi Pad 6 (tablet). Write down their And
    Mitigated and verified on device 29 Oct: the user is now warned and must confirm "Log out
    anyway" (see "Done" above); the underlying loss itself is not fixable on Spark without a
    server, so this stays a documented limitation, not a bug.
-7. App process killed by Android during a run = run lost (no crash recovery). Document as limitation.
+7. App process killed by Android during a run = run lost (no crash recovery). Document as limitation. Since the review step (13 Nov, branch
+   `feature/run-review`) the window is longer: from "hold Finish" until "Save run" the finished run exists only in memory, so a killed app on the
+   review page loses it too. No draft recovery is built on purpose (Spark plan, one student, no schedule left).
 8. Confirmed 26 Oct: `flutter analyze` and `flutter test` pass for the splits package and
    `AppConfig.userAgentPackageName` is set to the real applicationId. Still unconfirmed: whether the
    Firestore docs from a real run look right.
@@ -158,7 +173,8 @@ Test devices: realme C55 (phone) and Xiaomi Pad 6 (tablet). Write down their And
   still apply the Kotlin Gradle Plugin, which future Flutter versions will reject, so do not upgrade Flutter before the report).
   NOT installed on a device yet. Smoke test still to do on both devices (list given to the student on 11 Nov): login, Run with permissions and
   the foreground notification, offline run -> "Waiting to sync" -> sync, run detail route fit, Rank restyle, Events link, edit profile name -> Rank,
-  kill and reopen. Test plan and test cases (due 13 Nov) were not started on 11 Nov;
+  kill and reopen. Test plan and test cases (due 13 Nov): first draft in `docs/TEST_PLAN.md` (11 Nov, 67 cases after the 13 Nov review-step update, traceability to FR1-FR21 and the
+  4 NFR rows; not yet reviewed by the student, no case executed, Android versions and names are placeholders);
   report text fixes (FR/ML rows, see "Documents that lag behind the code").
 - **Badges: decided 11 Nov NOT to build** (the student agreed). The 9 Nov gate had passed technically (prediction and charts work), but the
   13 Nov feature freeze is two days away and badges have no FR row, no tests and no UI. Remove the badge mentions from the report.
@@ -214,8 +230,8 @@ Only 5 km and 10 km. Computed on the device, never stored. Pure functions in `do
 | 30 Oct - 1 Nov | Done 29 Oct (ahead of plan): Home statistics (this week km, runs, daily streak); prediction pure functions + unit tests (Riegel + log-log fit with shrinkage toward 1.06, spec in "Prediction spec") |
 | 2 - 5 Nov | Weekly/monthly chart: done 29 Oct (ahead of plan) |
 | 6 - 9 Nov | Font bundling done and offline check passed 4 Nov (ahead of plan); fix FR/ML text in report; weekly goal done and tested on device 1 Nov (ahead of plan); Rank extras done and tested on device 4 Nov. **9 Nov gate passed technically; on 11 Nov decided NOT to build badges** |
-| 10 - 12 Nov | Test plan + test cases (traceability to FR), demo accounts and seeded data, demo script. Progress 11 Nov: motion pass committed, release apk built; the rest not started |
-| 13 Nov (Fri) | **System Preview** + test plan due. Feature freeze |
+| 10 - 12 Nov | Test plan + test cases (traceability to FR), demo accounts and seeded data, demo script. Progress 11 Nov: motion pass committed, release apk built, test plan drafted (`docs/TEST_PLAN.md`, to be reviewed); demo data clean-up, demo script and usability materials not started |
+| 13 Nov (Fri) | **System Preview** + test plan due. Feature freeze. The run review step was added on this day on branch `feature/run-review`; merge it only after the device checklist passes on both devices |
 | 14 - 15 Nov (weekend) | Usability test with 5-8 people (release apk) |
 | 16 - 19 Nov | Bug fixes only; run the test cases and record results |
 | 20 Nov (Fri) | **Final System Testing** |

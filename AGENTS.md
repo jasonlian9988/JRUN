@@ -92,6 +92,13 @@ View (widgets) -> ViewModel (ChangeNotifier) -> Repository / Service -> Firestor
 - `views/`: `auth/`, `profile/`, `shell/main_shell.dart` (bottom nav), `run/run_screen.dart`,
   `history/` (list screen; detail screen is a full-bleed map behind a
   draggable sheet, same mechanic as Events — see below).
+- Run review (13 Nov, branch `feature/run-review`): "hold Finish" calls `RunViewModel.finish()`, which stops tracking and moves to
+  `RunPhase.review` without writing. `RunScreen` then shows `ActivityDetailScreen.review(...)` (preview mode: an activity with no id never watches
+  Firestore, has no back button or sync chip and shows a "Review run" chip) with `views/run/run_review_bar.dart` (`RunReviewBar`: hint lines, "Save
+  run" / "Retry save", "Discard") as its `Scaffold.bottomNavigationBar`. `confirmSave()` / `retrySave()` only act in `review` / `saveFailed`, so a
+  second tap never writes twice; `discard()` writes nothing and is ignored while saving. Back on the review page asks "Discard this run?". 
+  `domain/run_review.dart` (`reviewHints`, enum `ReviewHint`, reusing the limits of `domain/prediction.dart`) and `utils/run_review_text.dart` give at
+  most two hints that only inform and never block saving.
 - `domain/run_detail.dart`: `kmSplits()` turns `splitSeconds` into per-km `KmSplit`
   rows (pace, partial-km flag), shared by the Splits table and the pace trend chart
   (`views/history/pace_trend_chart.dart`, `fl_chart`) on the activity detail screen.
@@ -156,7 +163,10 @@ View (widgets) -> ViewModel (ChangeNotifier) -> Repository / Service -> Firestor
   own-row inset, badge semantics, bar animation and bars following their runner), and the motion tests `app_motion_test`,
   `pressable_scale_test` (press, cancel, scroll, nested, disabled, haptic only on a completed tap), `pressable_sites_test` (the real
   `PillButton`, bottom-nav Run button, `RunRow`, `EventCard` keep their tap, size and semantics), `animated_number_test`,
-  `animated_fill_bar_test`, `progress_section_test` (fixed chart height, cross-fade, quick switching, same-selection data).
+  `animated_fill_bar_test`, `progress_section_test` (fixed chart height, cross-fade, quick switching, same-selection data). The review step:
+  `run_review_test` (hints and their limits), `run_viewmodel_test` (hand-written fakes that `implement` `LocationTrackingService` and
+  `ActivityRepository`, so no Firebase and no GPS; phases, one write only, failed save, discard) and `activity_detail_preview_test` (preview mode
+  and `RunReviewBar`).
 
 ## 6. Firestore (NoSQL; the ERD is a logical model)
 ```
