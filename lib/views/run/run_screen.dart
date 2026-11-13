@@ -13,6 +13,7 @@ import '../../viewmodels/run_viewmodel.dart';
 import '../../widgets/auth_widgets.dart';
 import '../../widgets/route_maps.dart';
 import '../history/activity_detail_screen.dart';
+import 'run_review_bar.dart';
 
 /// Live run screen. Needs a RunViewModel and a ProfileStore above it.
 class RunScreen extends StatefulWidget {
@@ -89,19 +90,63 @@ class _RunScreenState extends State<RunScreen> {
       }
       return;
     }
-    await _afterSave(await vm.finishAndSave());
+    // Nothing is written yet: the review page offers Save run and Discard.
+    await vm.finish();
   }
 
-  Future<void> _confirmLeave() async {
+  /// "Save run" (and "Retry save") on the review page.
+  Future<void> _saveReviewed() async {
+    final vm = context.read<RunViewModel>();
+    await _afterSave(await vm.confirmSave());
+  }
+
+  /// Asks before a reviewed run is thrown away.
+  Future<void> _confirmDiscard() async {
     final vm = context.read<RunViewModel>();
     if (vm.phase == RunPhase.saving) return;
     final discard = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: AppColors.surface,
+        title: Text('Discard this run?', style: AppText.headlineSm),
+        content: Text(
+          "This run will not be saved and can't be recovered.",
+          style: AppText.bodyMuted,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text('Keep reviewing', style: AppText.link),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text('Discard',
+                style: AppText.link.copyWith(color: AppColors.error)),
+          ),
+        ],
+      ),
+    );
+    if (discard == true && mounted) {
+      vm.discard();
+      Navigator.of(context).pop();
+    }
+  }
+
+  Future<void> _confirmLeave() async {
+    final vm = context.read<RunViewModel>();
+    if (vm.phase == RunPhase.saving) return;
+    // Back on the review page asks the same question as the Discard button.
+    if (vm.phase == RunPhase.review || vm.phase == RunPhase.saveFailed) {
+      await _confirmDiscard();
+      return;
+    }
+    final discard = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppColors.surface,
         title: Text('Leave this run?', style: AppText.headlineSm),
         content: Text(
-          'Going back now discards the run. Hold Finish to save it instead.',
+          'Going back now discards the run. Hold Finish to review and save it instead.',
           style: AppText.bodyMuted,
         ),
         actions: [
@@ -126,103 +171,126 @@ class _RunScreenState extends State<RunScreen> {
   @override
   Widget build(BuildContext context) {
     final vm = context.watch<RunViewModel>();
-    final active = vm.phase == RunPhase.running ||
-        vm.phase == RunPhase.paused ||
+    final reviewing = vm.phase == RunPhase.review ||
         vm.phase == RunPhase.saving ||
         vm.phase == RunPhase.saveFailed;
-    final fix = vm.currentFix;
-    final current = fix == null ? null : LatLng(fix.latitude, fix.longitude);
-    final route = vm.route.map((p) => LatLng(p.lat, p.lng)).toList();
+    final active = vm.phase == RunPhase.running ||
+        vm.phase == RunPhase.paused ||
+        reviewing;
+    final reviewed = vm.pendingActivity;
 
     return PopScope(
       canPop: !active,
       onPopInvokedWithResult: (didPop, result) {
         if (!didPop) _confirmLeave();
       },
-      child: Scaffold(
-        backgroundColor: AppColors.canvas,
-        body: Column(
-          children: [
-            Expanded(
-              flex: 52,
-              child: Stack(
-                children: [
-                  Positioned.fill(
-                    child: LiveRouteMap(
-                      route: route,
-                      current: current,
-                      recenterToken: _recenterToken,
-                      onTileError: (e) {
-                        if (!mounted) return;
-                        setState(() {
-                          _tileErrors++;
-                          _lastTileError = e.toString();
-                        });
-                      },
-                    ),
-                  ),
-                  Positioned(
-                    top: 0,
-                    left: 0,
-                    right: 0,
-                    child: SafeArea(
-                      bottom: false,
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                        child: Row(
-                          children: [
-                            active
-                                ? const SizedBox(width: 44, height: 44)
-                                : CircleIconButton(
-                                    icon: Icons.arrow_back,
-                                    tooltip: 'Back',
-                                    onPressed: () =>
-                                        Navigator.of(context).pop(),
-                                  ),
-                            Expanded(child: Center(child: _statusChip(vm))),
-                            _GpsPill(quality: vm.gpsQuality),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                  if (kDebugMode && _tileErrors > 0)
-                    Positioned(
-                      left: 8,
-                      right: 72,
-                      bottom: 36,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 6, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: const Color(0xE6FFE0DC),
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: Text(
-                          'map tiles failed: $_tileErrors  '
-                          '${(_lastTileError ?? '').split('\n').first}',
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                              fontSize: 10, color: AppColors.error),
-                        ),
-                      ),
-                    ),
-                  Positioned(
-                    right: 16,
-                    bottom: 24,
-                    child: _MapButton(
-                      icon: Icons.my_location,
-                      tooltip: 'Recenter',
-                      onTap: () => setState(() => _recenterToken++),
-                    ),
-                  ),
-                ],
+      // After "hold Finish" the whole result is shown on the review page,
+      // until the run is saved or discarded.
+      child: reviewing && reviewed != null
+          ? ActivityDetailScreen.review(
+              uid: vm.uid,
+              activity: reviewed,
+              reviewBar: RunReviewBar(
+                activity: reviewed,
+                saving: vm.phase == RunPhase.saving,
+                error: vm.phase == RunPhase.saveFailed ? vm.saveError : null,
+                onSave: _saveReviewed,
+                onDiscard: _confirmDiscard,
               ),
+            )
+          : _liveScreen(vm, active),
+    );
+  }
+
+  /// The run screen proper: the map above, numbers and controls below.
+  Widget _liveScreen(RunViewModel vm, bool active) {
+    final fix = vm.currentFix;
+    final current = fix == null ? null : LatLng(fix.latitude, fix.longitude);
+    final route = vm.route.map((p) => LatLng(p.lat, p.lng)).toList();
+
+    return Scaffold(
+      backgroundColor: AppColors.canvas,
+      body: Column(
+        children: [
+          Expanded(
+            flex: 52,
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: LiveRouteMap(
+                    route: route,
+                    current: current,
+                    recenterToken: _recenterToken,
+                    onTileError: (e) {
+                      if (!mounted) return;
+                      setState(() {
+                        _tileErrors++;
+                        _lastTileError = e.toString();
+                      });
+                    },
+                  ),
+                ),
+                Positioned(
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  child: SafeArea(
+                    bottom: false,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                      child: Row(
+                        children: [
+                          active
+                              ? const SizedBox(width: 44, height: 44)
+                              : CircleIconButton(
+                                  icon: Icons.arrow_back,
+                                  tooltip: 'Back',
+                                  onPressed: () =>
+                                      Navigator.of(context).pop(),
+                                ),
+                          Expanded(child: Center(child: _statusChip(vm))),
+                          _GpsPill(quality: vm.gpsQuality),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                if (kDebugMode && _tileErrors > 0)
+                  Positioned(
+                    left: 8,
+                    right: 72,
+                    bottom: 36,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 6, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: const Color(0xE6FFE0DC),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        'map tiles failed: $_tileErrors  '
+                        '${(_lastTileError ?? '').split('\n').first}',
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                            fontSize: 10, color: AppColors.error),
+                      ),
+                    ),
+                  ),
+                Positioned(
+                  right: 16,
+                  bottom: 24,
+                  child: _MapButton(
+                    icon: Icons.my_location,
+                    tooltip: 'Recenter',
+                    onTap: () => setState(() => _recenterToken++),
+                  ),
+                ),
+              ],
             ),
-            Expanded(flex: 48, child: _panel(vm)),
-          ],
-        ),
+          ),
+          Expanded(flex: 48, child: _panel(vm)),
+        ],
       ),
     );
   }
@@ -234,8 +302,11 @@ class _RunScreenState extends State<RunScreen> {
       RunPhase.ready => ('Ready', AppColors.secondary),
       RunPhase.running => ('Running', AppColors.secondary),
       RunPhase.paused => ('Paused', AppColors.primary),
-      RunPhase.saving => ('Saving', AppColors.muted),
-      RunPhase.saveFailed => ('Not saved', AppColors.coral),
+      // Not reached: the review page replaces this screen in these phases.
+      RunPhase.review ||
+      RunPhase.saving ||
+      RunPhase.saveFailed =>
+        ('Finished', AppColors.muted),
     };
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
@@ -357,34 +428,12 @@ class _RunScreenState extends State<RunScreen> {
       case RunPhase.running:
       case RunPhase.paused:
         return _activeControls(vm);
+      case RunPhase.review:
       case RunPhase.saving:
-        return Column(
-          children: [
-            const SizedBox(height: 12),
-            const CircularProgressIndicator(color: AppColors.primary),
-            const SizedBox(height: 12),
-            Text('Saving your run...', style: AppText.bodyMuted),
-          ],
-        );
       case RunPhase.saveFailed:
-        return Column(
-          children: [
-            AuthErrorText(vm.saveError),
-            const SizedBox(height: 12),
-            PillButton(
-              label: 'Retry save',
-              onPressed: () async => _afterSave(await vm.retrySave()),
-            ),
-            TextButton(
-              onPressed: () {
-                vm.discard();
-                Navigator.of(context).pop();
-              },
-              child: Text('Discard run',
-                  style: AppText.link.copyWith(color: AppColors.error)),
-            ),
-          ],
-        );
+        // The review page (saving, error, retry, discard) replaces this
+        // screen in these phases.
+        return const SizedBox.shrink();
     }
   }
 

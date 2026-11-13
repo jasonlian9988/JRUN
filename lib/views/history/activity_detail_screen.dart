@@ -20,31 +20,52 @@ const _topBarHeight = 12.0 + 44.0;
 /// peeks at the headline numbers and, dragged up, covers the map with the
 /// pace trend chart and the km splits. [activity] is shown immediately; the
 /// document is then watched so "Waiting to sync" turns into "Synced".
+///
+/// Preview mode ([ActivityDetailScreen.review], or any activity without an
+/// id): the run has not been saved yet, so there is no document to watch.
+/// There is no back button and no sync chip, a "Review run" chip is shown
+/// instead, and [reviewBar] sits under the sheet as the bottom bar.
 class ActivityDetailScreen extends StatefulWidget {
   const ActivityDetailScreen({
     super.key,
     required this.uid,
     required this.activity,
     this.repository,
-  });
+  }) : reviewBar = null;
+
+  /// The review page after a run: [activity] has no id yet and [reviewBar]
+  /// holds the Save and Discard buttons.
+  const ActivityDetailScreen.review({
+    super.key,
+    required this.uid,
+    required this.activity,
+    required Widget this.reviewBar,
+  }) : repository = null;
 
   final String uid;
   final RunningActivity activity;
   final ActivityRepository? repository;
+  final Widget? reviewBar;
+
+  /// An activity without an id is not a Firestore document (yet).
+  bool get isPreview => activity.id.isEmpty;
 
   @override
   State<ActivityDetailScreen> createState() => _ActivityDetailScreenState();
 }
 
 class _ActivityDetailScreenState extends State<ActivityDetailScreen> {
-  late final Stream<RunningActivity?> _stream;
+  Stream<RunningActivity?>? _stream;
   final _sheet = DraggableScrollableController();
 
   @override
   void initState() {
     super.initState();
-    final repo = widget.repository ?? ActivityRepository();
-    _stream = repo.watchActivity(widget.uid, widget.activity.id);
+    // A preview has no document: the repository is not even created.
+    if (!widget.isPreview) {
+      final repo = widget.repository ?? ActivityRepository();
+      _stream = repo.watchActivity(widget.uid, widget.activity.id);
+    }
   }
 
   @override
@@ -55,56 +76,72 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final stream = _stream;
+    if (stream == null) return _scaffold(context, widget.activity);
     return StreamBuilder<RunningActivity?>(
-      stream: _stream,
+      stream: stream,
       initialData: widget.activity,
-      builder: (context, snap) {
-        final a = snap.data ?? widget.activity;
-        final route =
-            a.route.map((g) => LatLng(g.latitude, g.longitude)).toList();
-        final splits = kmSplits(
-          splitSeconds: a.splitSeconds,
-          distanceKm: a.distanceKm,
-          durationSeconds: a.durationSeconds,
-        );
+      builder: (context, snap) =>
+          _scaffold(context, snap.data ?? widget.activity),
+    );
+  }
 
-        return Scaffold(
-          body: LayoutBuilder(
-            builder: (context, box) => Stack(
-              children: [
-                // The sheet covers the bottom 40% and the buttons the top, so
-                // the route is fitted into what is left (start and end point
-                // used to disappear under the sheet).
-                Positioned.fill(
-                  child: StaticRouteMap(
-                    route: route,
-                    topCovered: MediaQuery.paddingOf(context).top + _topBarHeight,
-                    bottomCovered: box.maxHeight * _sheetPeek,
-                  ),
-                ),
-                SafeArea(
-                  bottom: false,
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-                    child: Row(
-                      children: [
-                        CircleIconButton(
-                          icon: Icons.arrow_back,
-                          tooltip: 'Back',
-                          onPressed: () => Navigator.of(context).pop(),
-                        ),
-                        const Spacer(),
-                        _SyncChip(pending: a.isPending),
-                      ],
-                    ),
-                  ),
-                ),
-                _DetailSheet(activity: a, splits: splits, sheet: _sheet),
-              ],
+  Widget _scaffold(BuildContext context, RunningActivity a) {
+    final route = a.route.map((g) => LatLng(g.latitude, g.longitude)).toList();
+    final splits = kmSplits(
+      splitSeconds: a.splitSeconds,
+      distanceKm: a.distanceKm,
+      durationSeconds: a.durationSeconds,
+    );
+
+    return Scaffold(
+      body: LayoutBuilder(
+        builder: (context, box) => Stack(
+          children: [
+            // The sheet covers the bottom 40% and the buttons the top, so
+            // the route is fitted into what is left (start and end point
+            // used to disappear under the sheet).
+            Positioned.fill(
+              child: StaticRouteMap(
+                route: route,
+                topCovered: MediaQuery.paddingOf(context).top + _topBarHeight,
+                bottomCovered: box.maxHeight * _sheetPeek,
+              ),
             ),
-          ),
-        );
-      },
+            SafeArea(
+              bottom: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                child: widget.isPreview
+                    ? const SizedBox(
+                        height: 44,
+                        child: Center(
+                          child: _StatusChip(
+                            label: 'Review run',
+                            dotColor: AppColors.primary,
+                          ),
+                        ),
+                      )
+                    : Row(
+                        children: [
+                          CircleIconButton(
+                            icon: Icons.arrow_back,
+                            tooltip: 'Back',
+                            onPressed: () => Navigator.of(context).pop(),
+                          ),
+                          const Spacer(),
+                          _SyncChip(pending: a.isPending),
+                        ],
+                      ),
+              ),
+            ),
+            _DetailSheet(activity: a, splits: splits, sheet: _sheet),
+          ],
+        ),
+      ),
+      // The bar is the Scaffold's own bottom bar, so the body (map and sheet)
+      // is laid out above it and nothing is covered.
+      bottomNavigationBar: widget.reviewBar,
     );
   }
 }
@@ -312,6 +349,21 @@ class _SyncChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return _StatusChip(
+      label: pending ? 'Waiting to sync' : 'Synced',
+      dotColor: pending ? AppColors.primary : AppColors.secondary,
+    );
+  }
+}
+
+/// Small white pill with a coloured dot over the map.
+class _StatusChip extends StatelessWidget {
+  const _StatusChip({required this.label, required this.dotColor});
+  final String label;
+  final Color dotColor;
+
+  @override
+  Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
@@ -326,13 +378,13 @@ class _SyncChip extends StatelessWidget {
             width: 6,
             height: 6,
             decoration: BoxDecoration(
-              color: pending ? AppColors.primary : AppColors.secondary,
+              color: dotColor,
               shape: BoxShape.circle,
             ),
           ),
           const SizedBox(width: 6),
           Text(
-            pending ? 'Waiting to sync' : 'Synced',
+            label,
             style: AppText.labelCaption.copyWith(color: AppColors.ink),
           ),
         ],

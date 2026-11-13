@@ -9,7 +9,19 @@ import '../models/running_activity.dart';
 import '../repositories/activity_repository.dart';
 import '../services/location_tracking_service.dart';
 
-enum RunPhase { preparing, noAccess, ready, running, paused, saving, saveFailed }
+/// `review`: the run is finished and shown on the review page; nothing has
+/// been written yet. The user then saves it (`saving`, or `saveFailed` and a
+/// retry) or discards it.
+enum RunPhase {
+  preparing,
+  noAccess,
+  ready,
+  running,
+  paused,
+  review,
+  saving,
+  saveFailed,
+}
 
 enum GpsQuality { none, poor, ok, good }
 
@@ -50,6 +62,10 @@ class RunViewModel extends ChangeNotifier {
   String? get streamError => _streamError;
   String? get saveError => _saveError;
   Position? get currentFix => _lastFix;
+
+  /// The finished run (id '') while it is being reviewed, saved or retried.
+  /// Null before the run ends and after [discard].
+  RunningActivity? get pendingActivity => _pending;
 
   int get elapsedSeconds => _session.elapsedSeconds;
   double get distanceKm => _session.distanceKm;
@@ -155,14 +171,20 @@ class RunViewModel extends ChangeNotifier {
     _setPhase(RunPhase.running);
   }
 
-  /// Ends the run and saves it. Returns the saved activity, or null if
-  /// saving failed (see [saveError]; call [retrySave]).
-  Future<RunningActivity?> finishAndSave() async {
-    if (_phase != RunPhase.running && _phase != RunPhase.paused) return null;
+  /// Ends the run and moves to [RunPhase.review]. Tracking stops at once, so
+  /// the distance cannot change while the user looks at the result, and
+  /// nothing is written to Firestore: the user chooses [confirmSave] or
+  /// [discard].
+  ///
+  /// The phase changes before the location subscription has finished
+  /// cancelling, so a fix that arrives in between is ignored (fixes only reach
+  /// the session while running).
+  Future<void> finish() async {
+    if (_phase != RunPhase.running && _phase != RunPhase.paused) return;
     _session.finish();
     _ticker?.cancel();
     _ticker = null;
-    await _sub?.cancel();
+    final sub = _sub;
     _sub = null;
 
     final started = _session.startedAt ?? DateTime.now();
@@ -177,25 +199,38 @@ class RunViewModel extends ChangeNotifier {
       splitSeconds: _session.splitSeconds,
       maxGapSeconds: _session.maxGapSeconds,
     );
+    _saveError = null;
+    _setPhase(RunPhase.review);
+    await sub?.cancel();
+  }
+
+  /// Writes the reviewed run. Returns the saved activity, or null when saving
+  /// failed (see [saveError]; the run is kept and [retrySave] can try again)
+  /// or when called in the wrong phase. Only acts in [RunPhase.review] and
+  /// [RunPhase.saveFailed]: a second call while saving writes nothing.
+  Future<RunningActivity?> confirmSave() async {
+    if (_phase != RunPhase.review && _phase != RunPhase.saveFailed) return null;
     return _save();
   }
 
-  Future<RunningActivity?> retrySave() async =>
-      _pending == null ? null : _save();
+  /// Same guard as [confirmSave].
+  Future<RunningActivity?> retrySave() => confirmSave();
 
   Future<RunningActivity?> _save() async {
     final pending = _pending;
     if (pending == null) return null;
     _saveError = null;
+    // Set before the first await, so a second tap in the same moment is
+    // already refused by the phase guard.
     _setPhase(RunPhase.saving);
     try {
-      final saved = await _activities.saveActivity(
+      // The phase stays `saving` after a success: the screen then moves on to
+      // the saved run, and nothing can save it a second time.
+      return await _activities.saveActivity(
         uid: uid,
         displayName: displayName,
         activity: pending,
       );
-      _pending = null;
-      return saved;
     } on FirebaseException catch (e) {
       _saveError = e.code == 'permission-denied'
           ? 'Not allowed to save. Log out and log in again.'
@@ -209,8 +244,10 @@ class RunViewModel extends ChangeNotifier {
     }
   }
 
-  /// Drops the run without saving (too short, or the user chose to).
+  /// Drops the run without saving (too short, or the user chose to). Writes
+  /// nothing. Ignored while a save is in flight: that write would still happen.
   void discard() {
+    if (_phase == RunPhase.saving) return;
     _ticker?.cancel();
     _ticker = null;
     _sub?.cancel();
