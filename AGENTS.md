@@ -46,7 +46,8 @@ almost no slack. Prefer the smallest change that works.
   rejected: one result per bib, no person ID, same-day events). Use the Riegel
   formula T2 = T1 * (D2/D1)^1.06 as default, optionally fit a per-user exponent by
   least squares on the user's own runs (ridge shrinkage toward 1.06, clamp 1.00-1.15; exact thresholds in
-  `docs/STATUS.md` "Prediction spec"). Predictions are
+  `docs/STATUS.md` "Prediction spec"). T1/D1 is always the runner's best run of 2 km or more (`bestEffort`), never an
+  average of the runs: the fit only supplies the exponent. Predictions are
   computed on device and **not stored**. Do not use pace/speed as regression
   features (collinear with distance/duration; target leakage).
 
@@ -135,7 +136,7 @@ View (widgets) -> ViewModel (ChangeNotifier) -> Repository / Service -> Firestor
   `previousWeekId`, `LastWeekResult`, `rankBarFraction`, `medalForRank` (`RankMedal`); `rankBadgeLabel` in `utils/rank_format.dart`;
   `RankViewModel.nextTarget`, `lastWeek` / `lastWeekLoaded`, `leaderTotalKm`. `views/rank/rank_screen.dart` exports `RankListCard`
   and `RankSkeletonCard` (pure data in, so they have widget tests) and `rankContentMaxWidth`.
-- Home: `domain/home_stats.dart` (`weekStatsFor`, `dailyStreak`, `weekDailyKm`), `domain/prediction.dart` (Riegel + ridge log-log fit),
+- Home: `domain/home_stats.dart` (`weekStatsFor`, `dailyStreak`, `weekDailyKm`), `domain/prediction.dart` (both estimates scale the best run, `bestEffort`; exponent 1.06 or a ridge log-log fit),
   `repositories/home_repository.dart` (`HomeSource`), `viewmodels/home_viewmodel.dart` (last 60 days, stream), `utils/home_format.dart`,
   `domain/progress_chart.dart` (`buildProgress`: Week = Mon-Sun, Month = rolling last 30 days (not calendar month), Malaysia dates; axis helpers:
   `paceAxis` has at most `maxPaceAxisIntervals` (6) intervals, so its labels cannot overlap; `paceAxisFor` sizes the pace axis from the paces

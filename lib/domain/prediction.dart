@@ -2,6 +2,14 @@
 ///
 /// Rules: see "Prediction spec" in docs/STATUS.md. Everything is computed on
 /// the device from the runner's own runs and is never stored.
+///
+/// Both estimates scale the runner's best run with T2 = T1 * (D2 / D1) ^ b.
+/// The general estimate uses Riegel's b = 1.06; the personal estimate uses a
+/// b fitted to the runner's own runs. A race is a best effort, so the best
+/// run is the starting point and the estimate is never slower than a run the
+/// runner has already done. (Until 17 Nov the personal estimate was the
+/// fitted line itself, which describes an average run: 5.27 km in 32:12 was
+/// answered with a 5 km estimate of 39:30.)
 library;
 
 import 'dart:math' as math;
@@ -67,9 +75,27 @@ double riegelSeconds({
 }) =>
     fromSeconds * math.pow(toKm / fromKm, exponent).toDouble();
 
+/// The run that gives the fastest time over any distance when it is scaled
+/// with [exponent]: the one with the smallest T / D ^ exponent. [runs] must
+/// not be empty.
+///
+/// The best pace alone is not enough: 10 km at 6:05 per km is a better run
+/// than 2 km at 6:00, and scaling the 2 km run would give a 10 km estimate
+/// slower than the 10 km the runner has done.
+PredictionRun bestEffort(List<PredictionRun> runs, double exponent) {
+  double score(PredictionRun r) =>
+      r.durationSeconds / math.pow(r.distanceKm, exponent);
+  return runs.reduce((best, r) => score(r) < score(best) ? r : best);
+}
+
 // --- Personal fit -----------------------------------------------------------
 
-/// ln(T) = a + b * ln(D).
+/// ln(T) = a + b * ln(D), fitted to the runner's valid runs.
+///
+/// The line describes an average run of the runner. The race estimate takes
+/// only its slope [b] (how much the runner slows down as the distance grows)
+/// and applies it to the best run; [a] and [predictSeconds] stay for
+/// checking the fit against the runs it was made from.
 class PersonalFit {
   const PersonalFit({
     required this.a,
@@ -88,6 +114,8 @@ class PersonalFit {
 
   final int runCount;
 
+  /// Time of an average run over [distanceKm] (the line itself, not the race
+  /// estimate).
   double predictSeconds(double distanceKm) =>
       math.exp(a + b * math.log(distanceKm));
 }
@@ -130,10 +158,11 @@ enum PredictionStatus {
   /// No valid run of at least [minAnchorRunKm].
   notEnoughData,
 
-  /// Riegel from the best recent run ("General estimate").
+  /// The best recent run scaled with Riegel's exponent ("General estimate").
   general,
 
-  /// Regression on the runner's own runs ("Personal estimate").
+  /// The best recent run scaled with the exponent fitted to the runner's own
+  /// runs ("Personal estimate").
   personal,
 }
 
@@ -161,10 +190,11 @@ class PredictionOutcome {
   /// 5 km and 10 km, empty when [status] is notEnoughData.
   final List<RacePrediction> predictions;
 
-  /// Set for a personal estimate.
+  /// Set for a personal estimate: where its exponent comes from.
   final PersonalFit? fit;
 
-  /// The run the general estimate is based on.
+  /// The run both estimates are scaled from ([bestEffort]); null when
+  /// [status] is notEnoughData.
   final PredictionRun? anchor;
 }
 
@@ -185,25 +215,17 @@ PredictionOutcome predictRaces(
     );
   }
 
-  if (valid.length >= minRunsForPersonal) {
-    final fit = fitPersonal(valid, lambda: lambda);
-    return PredictionOutcome(
-      status: PredictionStatus.personal,
-      validRunCount: valid.length,
-      fit: fit,
-      predictions: [
-        for (final d in distancesKm)
-          RacePrediction(distanceKm: d, seconds: fit.predictSeconds(d).round()),
-      ],
-    );
-  }
-
-  // General estimate: the run with the best pace among the long ones.
-  final anchor = longRuns.reduce(
-      (best, r) => r.paceSecPerKm < best.paceSecPerKm ? r : best);
+  // With enough runs the exponent is the runner's own, otherwise Riegel's.
+  final fit = valid.length >= minRunsForPersonal
+      ? fitPersonal(valid, lambda: lambda)
+      : null;
+  final exponent = fit?.b ?? riegelExponent;
+  // Both estimates start from the best of the long runs.
+  final anchor = bestEffort(longRuns, exponent);
   return PredictionOutcome(
-    status: PredictionStatus.general,
+    status: fit == null ? PredictionStatus.general : PredictionStatus.personal,
     validRunCount: valid.length,
+    fit: fit,
     anchor: anchor,
     predictions: [
       for (final d in distancesKm)
@@ -213,6 +235,7 @@ PredictionOutcome predictRaces(
             fromSeconds: anchor.durationSeconds.toDouble(),
             fromKm: anchor.distanceKm,
             toKm: d,
+            exponent: exponent,
           ).round(),
         ),
     ],

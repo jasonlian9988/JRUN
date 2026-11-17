@@ -485,17 +485,19 @@ void showEstimateInfo(BuildContext context) {
             Text('How estimates work', style: AppText.headlineMd),
             const SizedBox(height: 12),
             Text(
-              'General estimate: JRun takes your best-paced run of 2 km or '
-              'longer and scales it to 5 km and 10 km with the Riegel '
-              'formula (time grows with distance to the power of 1.06).',
+              'General estimate: JRun takes your best run of 2 km or longer '
+              'and scales it to 5 km and 10 km with the Riegel formula (time '
+              'grows with distance to the power of 1.06).',
               style: AppText.bodyMd,
             ),
             const SizedBox(height: 12),
             Text(
               'Personal estimate: after 5 runs of 1 km or longer, JRun fits a '
-              'line through your own runs (distance against time) and uses '
-              'it for 5 km and 10 km. The line is pulled toward the Riegel '
-              'formula, so a few similar runs cannot give extreme results.',
+              'line through your own runs (distance against time) to learn '
+              'how much you slow down as the distance grows, and scales your '
+              'best run with that instead of 1.06. The line is pulled toward '
+              'the Riegel formula, so a few similar runs cannot give extreme '
+              'results.',
               style: AppText.bodyMd,
             ),
             const SizedBox(height: 12),

@@ -52,6 +52,16 @@ Test devices: realme C55 (phone) and Xiaomi Pad 6 (tablet). Write down their And
   rendered to images from a widget test with the bundled fonts at 360 px and 800 px. Known limits: on a phone the chart is below the first
   screen, so the first rise can be over before the user scrolls to it; a pace under 2'30" /km on the bottom edge is covered by unit tests
   only.
+- **Prediction starts from the best run (17 Nov, committed on branch `fix/home-chart`, NOT verified on device)**: the student saw
+  "5K 39:30 · Personal estimate · based on 6 runs" next to a recorded 5.27 km in 32:12. Cause: the personal estimate was the fitted
+  line, i.e. an average run, and the easy runs (9'16", 9'45" /km) counted as much as the good one; the slope was clamped to 1.00, so
+  the estimate was the average pace (7'54" /km) times the distance. Now both estimates scale the runner's best run of 2 km or more
+  (`bestEffort`: smallest T / D^b) and the fit only supplies the exponent (see "Prediction spec"). The general estimate changes only
+  when a longer run at a slightly slower pace is the better run. Changed: `domain/prediction.dart` (`predictRaces`, new `bestEffort`;
+  `fitPersonal` and every threshold are unchanged), the two paragraphs of "How estimates work" in `home_tab.dart`. Tests: +9 in
+  `prediction_test` (numbers checked against an independent calculation; 5 of 5 broken versions were caught); `flutter analyze`
+  0 errors (10 info hints, none new), `flutter test` 384/384. To check on the device: the student's account should now show a 5K of
+  about 30:30 if the 27 Oct run is the best one. Report: the FR10-FR12 text and the ML chapter must describe this rule.
 
 - **Activity detail redesign (28 Oct)**: full-bleed map behind a draggable sheet (same mechanic as Events), flat stat
   layout (Duration, Avg pace, Fastest split), per-km pace trend chart (`fl_chart`), Splits table with bars (normal = ink,
@@ -204,25 +214,36 @@ Programming Logic & Validation (errors handled well); Programming Complexity / U
 Deadlines (FYP office): 13 Nov test plan/cases + **System Preview with supervisor**; 20 Nov **Final System Testing with
 supervisor and moderator**; 27 Nov make-good (do not plan on it); 4 Dec draft report; 11 Dec final report.
 
-## Prediction spec (single source of truth, decided 28 Oct; supersedes any other threshold in this repo)
+## Prediction spec (single source of truth, decided 28 Oct, starting run revised 17 Nov; supersedes any other threshold in this repo)
 Only 5 km and 10 km. Computed on the device, never stored. Pure functions in `domain/`.
 - **Runs considered**: those of the last 60 days (the Home window, `homeWindowDays`).
 - **Valid run**: `distanceKm >= 1.0`, `durationSeconds > 0`, pace between 150 and 720 s/km (2:30 - 12:00 per km).
   The three numbers are named constants.
 - **Gate for both estimates (added 28 Oct, implemented in `predictRaces`)**: at least one valid run >= 2 km, otherwise
   "not enough data". Without it, five 1.2 km runs would be extrapolated to 10 km.
-- **Fewer than 5 valid runs**: show a **General estimate** (Riegel T2 = T1 * (D2/D1)^1.06) if at least one valid run is
-  >= 2 km. Anchor T1/D1 = the valid run >= 2 km with the best (lowest) pace. No run >= 2 km: say "not enough data".
-- **5 or more valid runs**: show a **Personal estimate**: ln T = a + b ln D, fitted by ridge least squares with the slope
-  shrunk toward 1.06: b = (Sxy + L*1.06) / (Sxx + L), a = mean(y) - b*mean(x) (x, y centred; Sxx, Sxy from the runs).
+- **Both estimates scale the runner's best run (revised 17 Nov)**: T2 = T1 * (D2/D1)^b. T1/D1 is the valid run >= 2 km with the
+  smallest T / D^b (`bestEffort`; the same run for 5 km and 10 km), so an estimate is never slower than a run the runner has
+  already done over that distance. Only b differs between the two estimates. Why it was changed: the general estimate took the
+  best PACE (2 km at 6:00 beat 10 km at 6:05 and gave a 10 km estimate of 66:05, slower than the 60:50 already run), and the
+  personal estimate was the fitted line itself, which describes an AVERAGE run (found 16 Nov on the student's own account:
+  5.27 km in 32:12 stood next to a 5 km estimate of 39:30, and the general estimate would have said about 30:27).
+- **Fewer than 5 valid runs**: show a **General estimate**: b = 1.06 (Riegel). No valid run >= 2 km: say "not enough data".
+- **5 or more valid runs**: show a **Personal estimate**: b is the slope of ln T = a + b ln D, fitted by ridge least squares and
+  shrunk toward 1.06: b = (Sxy + L*1.06) / (Sxx + L) (x, y centred; Sxx, Sxy from the runs).
   L is a named constant (start 0.5, tune with leave-one-out on the student's own runs). The final b is clamped to
   [1.00, 1.15]. **There is no "longest >= 1.5x shortest" rule**: the shrinkage already pulls b to 1.06 when the distances
-  are too similar.
+  are too similar. Only the slope goes into the estimate; the intercept a = mean(y) - b*mean(x) (`PersonalFit.a`,
+  `predictSeconds`) is the line of an average run and is kept for checking the fit (leave-one-out).
 - Tests assert properties, not magic numbers: no spread -> b is 1.06; large spread -> b close to the plain slope;
-  identical runs give a Riegel-consistent value; clamp works; < 5 valid runs falls back; invalid runs are ignored.
+  identical runs give a Riegel-consistent value; clamp works; < 5 valid runs falls back; invalid runs are ignored;
+  an estimate is never slower than a run already done; the best run, not the best pace, is the starting run.
   Plus one hand-calculated example.
+- Known limits (say them in the report): one run with an inflated GPS distance becomes the starting run and makes both estimates
+  too fast (the valid-pace window is the only guard); training runs have mixed effort, so the fitted exponent often ends on a
+  clamp (the student's data on 16 Nov: raw slope below 1, clamped to 1.00, so the 10 km estimate is exactly twice the 5 km one).
 - Report wording: "simple linear regression on log-transformed distance and time, with shrinkage towards the Riegel
-  exponent". FR rows 742-744: keep "at least five valid runs" for the personalised estimate, add the Riegel general estimate.
+  exponent; the fitted exponent is applied to the runner's best recent run". FR rows 742-744: keep "at least five valid runs"
+  for the personalised estimate, add the Riegel general estimate.
 
 ## Schedule (revised 28 Oct, progress marked 11 Nov)
 | Dates | Plan |

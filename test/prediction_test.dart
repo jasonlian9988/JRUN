@@ -69,8 +69,24 @@ void main() {
     });
   });
 
+  group('bestEffort', () {
+    test('with one distance it is the fastest run', () {
+      final best = bestEffort([run(5, 1600), run(5, 1500), run(5, 1550)], 1.06);
+      expect(best.durationSeconds, 1500);
+    });
+
+    test('a longer run at almost the same pace is the better run', () {
+      // 2 km at 6:00 per km against 10 km at 6:05 per km.
+      final runs = [run(2, 720), run(10, 3650)];
+      expect(bestEffort(runs, 1.06).distanceKm, 10);
+      expect(bestEffort(runs.reversed.toList(), 1.06).distanceKm, 10);
+      // With exponent 1 only the pace counts.
+      expect(bestEffort(runs, 1.0).distanceKm, 2);
+    });
+  });
+
   group('predictRaces: general estimate (fewer than 5 valid runs)', () {
-    test('uses the best-pace run of at least 2 km as anchor', () {
+    test('uses the best run of at least 2 km as anchor', () {
       final o = predictRaces([
         run(3, 900), // 5:00 per km  <- best
         run(5, 1600), // 5:20
@@ -104,6 +120,26 @@ void main() {
       expect(o.predictions[0].seconds, 1500);
       expect(o.predictions[1].seconds, 3127);
     });
+
+    test('the anchor is the best run, not just the best pace', () {
+      // The 2 km run has the better pace (6:00 against 6:05 per km), but
+      // scaling it gives 66:05 for 10 km, slower than the 60:50 already run.
+      final o = predictRaces([run(2, 720), run(10, 3650)]);
+      expect(o.status, PredictionStatus.general);
+      expect(o.anchor!.distanceKm, 10);
+      expect(o.predictions[0].seconds, 1751); // 3650 * (5/10)^1.06
+      expect(o.predictions[1].seconds, 3650);
+    });
+
+    test('is never slower than a run the runner has done', () {
+      final runs = [run(2, 700), run(3.2, 1180), run(6, 2400), run(10, 3900)];
+      final o = predictRaces(runs, distancesKm: [for (final r in runs) r.distanceKm]);
+      expect(o.status, PredictionStatus.general);
+      for (var i = 0; i < runs.length; i++) {
+        expect(o.predictions[i].seconds, lessThanOrEqualTo(runs[i].durationSeconds),
+            reason: '${runs[i].distanceKm} km');
+      }
+    });
   });
 
   group('predictRaces: personal estimate (5 or more valid runs)', () {
@@ -113,7 +149,103 @@ void main() {
       ]);
       expect(o.status, PredictionStatus.personal);
       expect(o.fit!.runCount, 5);
-      expect(o.anchor, isNull);
+      // The best run (3 km in 15:00) scaled with the fitted exponent 1.032.
+      expect(o.fit!.b, closeTo(1.031992, 1e-6));
+      expect(o.anchor!.distanceKm, 3);
+      expect(o.predictions[0].seconds, 1525); // 900 * (5/3)^1.031992
+      expect(o.predictions[1].seconds, 3118); // 900 * (10/3)^1.031992
+    });
+
+    test('hand-calculated example', () {
+      // x = ln D, y = ln T for the five runs:
+      //   Sxx = 1.092627, Sxy = 1.130211
+      //   b = (1.130211 + 0.5 * 1.06) / (1.092627 + 0.5) = 1.042435
+      // T / D^b is smallest for the 5 km run, so it is the anchor:
+      //   5 km = 1850 s, 10 km = 1850 * 2^1.042435 = 3810.4 s
+      final o = predictRaces([
+        run(2, 760), run(3, 1110), run(4, 1560), run(5, 1850), run(8, 3200),
+      ]);
+      expect(o.status, PredictionStatus.personal);
+      expect(o.fit!.b, closeTo(1.042435, 1e-6));
+      expect(o.anchor!.distanceKm, 5);
+      expect(o.predictions[0].seconds, 1850);
+      expect(o.predictions[1].seconds, 3810);
+    });
+
+    test('scales the best run with the fitted exponent, not with 1.06', () {
+      final runs = [for (final d in [2.0, 3.0, 5.0, 8.0, 10.0]) powerRun(d, 1.12)];
+      final o = predictRaces(runs);
+      final b = o.fit!.b;
+      expect(b, greaterThan(1.08));
+      for (final p in o.predictions) {
+        expect(
+          p.seconds,
+          riegelSeconds(
+            fromSeconds: o.anchor!.durationSeconds.toDouble(),
+            fromKm: o.anchor!.distanceKm,
+            toKm: p.distanceKm,
+            exponent: b,
+          ).round(),
+        );
+      }
+      expect(o.predictions[1].seconds / o.predictions[0].seconds,
+          closeTo(math.pow(2, b), 0.001));
+    });
+
+    test('a slow week does not make the estimate slower than the best run '
+        '(5.27 km in 32:12 must not give 39:30 for 5 km)', () {
+      // One good run and five easy ones. The fitted line runs through their
+      // middle (about 7:50 per km); the estimate starts from the good run.
+      final runs = [
+        run(3, 1620), // 9:00 per km
+        run(4, 1560), // 6:30
+        run(5.27, 1932), // 6:07  <- best
+        run(3, 1350), // 7:30
+        run(3.9, 2281), // 9:45
+        run(3.73, 2074), // 9:16
+      ];
+      final o = predictRaces(runs);
+      expect(o.status, PredictionStatus.personal);
+      expect(o.anchor!.distanceKm, 5.27);
+      // Faster than the 5.27 km itself, and far from the line's 5 km time.
+      expect(o.predictions[0].seconds, lessThan(1932));
+      expect(o.fit!.predictSeconds(5), greaterThan(2200));
+      // The longer run was the faster one, so the raw slope is below 1 and
+      // the clamp gives exactly the pace of the best run for both distances.
+      expect(o.fit!.rawB, lessThan(1.0));
+      expect(o.fit!.b, 1.0);
+      expect(o.predictions[0].seconds, 1833); // 1932 * 5 / 5.27
+      expect(o.predictions[1].seconds, 3666); // 1932 * 10 / 5.27
+    });
+
+    test('is never slower than a run the runner has done', () {
+      final sets = [
+        [run(2, 760), run(3, 1110), run(4, 1560), run(5, 1850), run(8, 3200)],
+        [run(3, 1620), run(4, 1560), run(5.27, 1932), run(3, 1350), run(3.9, 2281)],
+        [for (final d in [2.0, 3.0, 5.0, 8.0, 10.0]) powerRun(d, 1.12)],
+        [for (final d in [2.0, 3.0, 5.0, 8.0, 10.0]) powerRun(d, 0.9)],
+        [run(2, 700), run(2.1, 760), run(10, 3900), run(6, 2400), run(1.2, 400)],
+      ];
+      for (final runs in sets) {
+        final long = runs.where((r) => r.distanceKm >= minAnchorRunKm).toList();
+        final o = predictRaces(runs, distancesKm: [for (final r in long) r.distanceKm]);
+        expect(o.status, PredictionStatus.personal);
+        for (var i = 0; i < long.length; i++) {
+          expect(
+            o.predictions[i].seconds,
+            lessThanOrEqualTo(long[i].durationSeconds),
+            reason: '${long[i].distanceKm} km in ${long[i].durationSeconds} s',
+          );
+        }
+      }
+    });
+
+    test('identical runs give the same result as the general estimate', () {
+      final o = predictRaces([for (var i = 0; i < 5; i++) run(5, 1500)]);
+      expect(o.status, PredictionStatus.personal);
+      expect(o.fit!.b, closeTo(1.06, 1e-9));
+      expect(o.predictions[0].seconds, 1500);
+      expect(o.predictions[1].seconds, 3127);
     });
 
     test('invalid runs do not count toward the 5', () {
