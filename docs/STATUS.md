@@ -35,6 +35,23 @@ Test devices: realme C55 (phone) and Xiaomi Pad 6 (tablet). Write down their And
   the calendar month, which would be almost empty at the start of a month. Pure logic in `domain/progress_chart.dart`
   (`buildProgress`, axis helpers) with unit tests; widget in `views/home/progress_section.dart`. `flutter analyze` 0 errors,
   `flutter test` 191/191 (29 Oct; one test-only `num`/`double` literal fixed). **Verified on device 29 Oct.**
+- **Home chart fix and polish (16-17 Nov, committed 17 Nov on branch `fix/home-chart`, NOT verified on device)**: found on the Xiaomi Pad 6: one
+  0.10 km run at 38'58" /km gave the pace chart 36 y-axis labels on top of each other (`paceAxis` used a fixed 60 s step; Week had the same
+  bug). Fixes: (1) the pace axis has at most 6 intervals (`maxPaceAxisIntervals`; steps 30 s, then 1, 2, 5, 10, 15, 30, 60 min); (2) the
+  axis is sized from the paces inside the prediction's running window (150-720 s/km) when there are any (`paceAxisFor`), and a day
+  outside the axis is drawn on its edge with a hollow dot while its tooltip keeps the real pace; the data, the summary line and Home's
+  "Avg pace" are unchanged; (3) y-axis labels stay on one line and shrink instead of wrapping (found by the new test: "12.5 km" or a
+  large system font could wrap into the label below). Polish the student asked for after the freeze: the bars of a new bar chart rise
+  from 0 once (fl_chart's own animation with `AppMotion.long`; instant with "Remove animations"), bar width follows the chart width
+  (`progressBarWidth`: 5 / 14 px on a phone as before, up to 14 / 32 px on a tablet), the pace line has the soft fill of the run detail
+  pace chart (`AppColors.primaryFill`, now shared by both), and the distance axis uses the steps 1, 2, 3, 4, 5, 6, 8, 10 (`niceAxisMax`;
+  with 1, 2, 5, 10 a 5.27 km longest day gave a 10 km axis and bars of half the height; now 6 km) and is never smaller than 1 km (a
+  0.1 km axis showed the label "0.1 km" twice). Tests: +23 (`progress_chart_test` 12, `progress_section_test` 11); mutation
+  checks: 8 of 8 broken versions were caught. `flutter analyze` 0 errors (10 info hints, none new), `flutter test` 375/375 on this branch
+  (the first line of this file is left alone on purpose: `feature/run-review` changes it too). Checked without a device: the chart was
+  rendered to images from a widget test with the bundled fonts at 360 px and 800 px. Known limits: on a phone the chart is below the first
+  screen, so the first rise can be over before the user scrolls to it; a pace under 2'30" /km on the bottom edge is covered by unit tests
+  only.
 
 - **Activity detail redesign (28 Oct)**: full-bleed map behind a draggable sheet (same mechanic as Events), flat stat
   layout (Duration, Avg pace, Fastest split), per-km pace trend chart (`fl_chart`), Splits table with bars (normal = ink,

@@ -124,13 +124,17 @@ void main() {
     test('niceAxisMax', () {
       expect(niceAxisMax(0), 1);
       expect(niceAxisMax(-3), 1);
-      expect(niceAxisMax(0.4), 0.5);
       expect(niceAxisMax(1.8), 2);
+      expect(niceAxisMax(2.4), 3);
+      expect(niceAxisMax(3.73), 4);
       expect(niceAxisMax(4.3), 5);
       expect(niceAxisMax(5), 5);
-      expect(niceAxisMax(6.2), 10);
+      expect(niceAxisMax(5.27), 6); // was 10: the bars filled half the chart
+      expect(niceAxisMax(6.2), 8);
+      expect(niceAxisMax(8.4), 10);
       expect(niceAxisMax(10), 10);
       expect(niceAxisMax(18), 20);
+      expect(niceAxisMax(25), 30);
       expect(niceAxisMax(42), 50);
       expect(niceAxisMax(120), 200);
     });
@@ -138,6 +142,25 @@ void main() {
     test('niceAxisMax is never below the value', () {
       for (final v in [0.3, 1.0, 1.01, 2.0, 2.01, 4.99, 5.01, 9.99, 10.01, 77.0]) {
         expect(niceAxisMax(v), greaterThanOrEqualTo(v));
+      }
+    });
+
+    test('niceAxisMax: an axis under 1 km stays at 1 km', () {
+      for (final v in [0.05, 0.1, 0.4, 1.0]) {
+        expect(niceAxisMax(v), 1, reason: '$v');
+      }
+      expect(niceAxisMax(double.nan), 1);
+      expect(niceAxisMax(double.infinity), 1);
+    });
+
+    test('niceAxisMax: the longest bar is above half the height, and half '
+        'the axis is a label with at most one decimal', () {
+      for (var v = 1.01; v < 400; v *= 1.07) {
+        final max = niceAxisMax(v);
+        expect(max, greaterThanOrEqualTo(v), reason: '$v');
+        expect(v / max, greaterThan(0.5), reason: '$v -> $max');
+        final halfTimesTen = max / 2 * 10;
+        expect(halfTimesTen, halfTimesTen.roundToDouble(), reason: '$v -> $max');
       }
     });
 
@@ -169,6 +192,106 @@ void main() {
 
     test('paceAxis never goes below zero', () {
       expect(paceAxis(10, 20).min, 0);
+    });
+
+    test('paceAxis: the range that gave 36 labels now gives 5', () {
+      // 5:40 to 38:58 per km (a 100 m walk next to normal runs).
+      final a = paceAxis(340, 2338);
+      expect(a.step, 600);
+      expect(a.min, 0);
+      expect(a.max, 2400);
+    });
+
+    test('paceAxis never has more than 6 intervals, and still covers the '
+        'data', () {
+      const pairs = <(double, double)>[
+        (348, 348), (300, 420), (300, 421), (240, 480), (300, 600),
+        (150, 720), (340, 2338), (780, 2340), (10, 20), (0, 0),
+        (367, 5939), (60, 36000), (3600, 360000), (1, 1e9),
+      ];
+      for (final (lo, hi) in pairs) {
+        final a = paceAxis(lo, hi);
+        final intervals = (a.max - a.min) / a.step;
+        final why = 'paceAxis($lo, $hi) = $a';
+        expect(intervals, lessThanOrEqualTo(maxPaceAxisIntervals), reason: why);
+        expect(intervals, greaterThanOrEqualTo(2), reason: why);
+        expect(intervals, intervals.roundToDouble(), reason: why);
+        expect(a.min, lessThanOrEqualTo(lo), reason: why);
+        expect(a.max, greaterThanOrEqualTo(hi), reason: why);
+        expect(a.min, greaterThanOrEqualTo(0), reason: why);
+        expect(a.min % a.step, 0, reason: why);
+      }
+    });
+
+    test('paceAxis: a range it cannot use gives a small default', () {
+      for (final a in [
+        paceAxis(double.nan, 400),
+        paceAxis(300, double.infinity),
+        paceAxis(500, 400),
+      ]) {
+        expect(a, (min: 0.0, max: 60.0, step: 30.0));
+      }
+    });
+
+    test('paceAxisFor sizes the axis from running paces only', () {
+      // Six normal days and one 100 m walk at 38:58 per km.
+      final a = paceAxisFor(const [540, 345, 367, 450, 585, 556, 2338]);
+      expect(a, (min: 300.0, max: 660.0, step: 60.0)); // 5:00 - 11:00
+      // The same axis as without the walk.
+      expect(paceAxisFor(const [540, 345, 367, 450, 585, 556]), a);
+    });
+
+    test('paceAxisFor leaves out a pace that is too fast to be real', () {
+      // 1:00 per km is a GPS error; 6:00 and 6:40 are runs.
+      final a = paceAxisFor(const [60, 360, 400]);
+      expect(a.min, greaterThan(60));
+      expect(a.min, lessThanOrEqualTo(360));
+      expect(a.max, greaterThanOrEqualTo(400));
+    });
+
+    test('paceAxisFor: the limits of the running window are inside it', () {
+      final a = paceAxisFor(const [150, 720, 2338]);
+      expect(a.min, lessThanOrEqualTo(150));
+      expect(a.max, greaterThanOrEqualTo(720));
+      expect(a.max, lessThan(2338));
+    });
+
+    test('paceAxisFor covers every pace when none is a running pace', () {
+      final a = paceAxisFor(const [780, 2340]); // 13:00 and 39:00 per km
+      expect(a.min, lessThanOrEqualTo(780));
+      expect(a.max, greaterThanOrEqualTo(2340));
+      expect((a.max - a.min) / a.step, lessThanOrEqualTo(maxPaceAxisIntervals));
+    });
+
+    test('paceAxisFor ignores values that are not a pace', () {
+      expect(paceAxisFor(const []), (min: 0.0, max: 60.0, step: 30.0));
+      expect(
+        paceAxisFor(const [double.nan, -5, 0, double.infinity]),
+        (min: 0.0, max: 60.0, step: 30.0),
+      );
+      expect(paceAxisFor(const [double.nan, 348]), paceAxis(348, 348));
+    });
+
+    test('progressBarWidth keeps the phone widths and grows on a tablet', () {
+      const week = ProgressPeriod.week;
+      const month = ProgressPeriod.month;
+      // Phone: 360 px screen, 16 px padding each side, 44 px y-axis.
+      expect(progressBarWidth(284, 7, week), 14);
+      expect(progressBarWidth(284, 30, month), 5);
+      // Tablet portrait: 800 px screen.
+      expect(progressBarWidth(724, 7, week), closeTo(31.03, 0.01));
+      expect(progressBarWidth(724, 30, month), closeTo(10.86, 0.01));
+      // Tablet landscape: capped.
+      expect(progressBarWidth(1204, 7, week), 32);
+      expect(progressBarWidth(1204, 30, month), 14);
+    });
+
+    test('progressBarWidth falls back to the phone width', () {
+      expect(progressBarWidth(0, 7, ProgressPeriod.week), 14);
+      expect(progressBarWidth(-44, 30, ProgressPeriod.month), 5);
+      expect(progressBarWidth(double.infinity, 30, ProgressPeriod.month), 5);
+      expect(progressBarWidth(double.nan, 7, ProgressPeriod.week), 14);
+      expect(progressBarWidth(300, 0, ProgressPeriod.week), 14);
     });
   });
 }

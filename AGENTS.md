@@ -116,6 +116,10 @@ View (widgets) -> ViewModel (ChangeNotifier) -> Repository / Service -> Firestor
   cross-fade (`AppMotion.medium`), keyed by period + metric + state (no runs / no runs in the period / chart); new data for the same
   selection keeps the same chart, so fl_chart animates it itself. Each change of the key gets a new generation number, because a leaving
   child with the same key is still in the `Stack` until its fade ends and the `AnimatedSwitcher` would throw "Duplicate keys found".
+  Since 16 Nov the bars of a bar chart that has just been built (first appearance, or the chart that fades in after a switch) rise once:
+  `_BarProgress` draws them at 0 for one frame and then gives fl_chart the real values (first frame = real values with "Remove
+  animations"); the fade and the rise count as one transition. Both charts pass `AppMotion.of(context, AppMotion.long)` and
+  `AppMotion.curve` to fl_chart, so its own animation also stops with "Remove animations" (its default was 150 ms linear).
   Not animated on purpose: `views/run/`, the hold-to-finish control, the splits table, the Events map.
 - Events: `domain/malaysia_states.dart` (16 state codes), `domain/event_rules.dart`,
   `domain/event_regions.dart` (map regions, pin positions, `fitMapView`),
@@ -133,8 +137,15 @@ View (widgets) -> ViewModel (ChangeNotifier) -> Repository / Service -> Firestor
   and `RankSkeletonCard` (pure data in, so they have widget tests) and `rankContentMaxWidth`.
 - Home: `domain/home_stats.dart` (`weekStatsFor`, `dailyStreak`, `weekDailyKm`), `domain/prediction.dart` (Riegel + ridge log-log fit),
   `repositories/home_repository.dart` (`HomeSource`), `viewmodels/home_viewmodel.dart` (last 60 days, stream), `utils/home_format.dart`,
-  `domain/progress_chart.dart` (`buildProgress`: Week = Mon-Sun, Month = rolling last 30 days (not calendar month), Malaysia dates; axis helpers),
-  `views/home/progress_section.dart` (Week|Month toggle, metric chips, fl_chart `BarChart` / `LineChart`),
+  `domain/progress_chart.dart` (`buildProgress`: Week = Mon-Sun, Month = rolling last 30 days (not calendar month), Malaysia dates; axis helpers:
+  `paceAxis` has at most `maxPaceAxisIntervals` (6) intervals, so its labels cannot overlap; `paceAxisFor` sizes the pace axis from the paces
+  inside the prediction's running window (150-720 s/km) when there are any, so one walk does not flatten the other days; `progressBarWidth`
+  lets the bars grow with the chart width: 5 / 14 px on a phone, up to 14 / 32 px on a tablet; `niceAxisMax` is the top of the distance
+  axis: 1, 2, 3, 4, 5, 6, 8 or 10 times a power of ten, at least 1 km, so the longest bar is always above half the height),
+  `views/home/progress_section.dart` (Week|Month toggle, metric chips, fl_chart `BarChart` / `LineChart`; a day whose pace is outside the
+  axis is drawn on its edge with a hollow dot and keeps its real pace in the tooltip; the pace line has the `AppColors.primaryFill` area of
+  the run detail pace chart; y-axis labels stay on one line and shrink instead of wrapping; covered by `progress_section_test`: rise,
+  reduced motion, bar width at phone and tablet width, pace labels not overlapping, a day off the axis),
   `views/home/home_tab.dart` (wired into `main_shell.dart` 29 Oct). Run titles are the derived
   "Morning/Afternoon/Evening/Night run" (`activityTitle`); route naming does not exist.
 - Weekly goal: `domain/weekly_goal.dart` (`parseWeeklyGoal` -> cleared / valid / invalid(message), `goalProgress`, limits 1-200 km,

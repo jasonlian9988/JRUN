@@ -5,8 +5,6 @@ import '../../theme/app_colors.dart';
 import '../../theme/app_text.dart';
 import '../../utils/format.dart';
 
-const _fillTint = Color(0x2EDE8A46); // primary @ 18%, matching AppColors' convention.
-
 /// Pace per kilometre as a filled trend line. Lower = faster; the axis is
 /// not inverted, so every number on screen still reads as a plain
 /// `formatSplitPace` value.
@@ -86,7 +84,8 @@ class PaceTrendChart extends StatelessWidget {
               barWidth: 3,
               isStrokeCapRound: true,
               dotData: const FlDotData(show: false),
-              belowBarData: BarAreaData(show: true, color: _fillTint),
+              belowBarData:
+                  BarAreaData(show: true, color: AppColors.primaryFill),
             ),
           ],
         ),

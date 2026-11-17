@@ -12,6 +12,9 @@ import '../../widgets/pressable_scale.dart';
 
 const _chartHeight = 190.0;
 
+/// Width kept free for the y-axis labels of both charts.
+const _yAxisWidth = 44.0;
+
 /// Home "Progress": Week | Month, Distance | Pace | Runs, and one chart.
 class ProgressSection extends StatelessWidget {
   const ProgressSection({super.key});
@@ -86,8 +89,9 @@ class ProgressSection extends StatelessWidget {
 
 /// The chart, or a short message, in a box of one fixed height so that
 /// switching between them moves nothing. A new [switchKey] (another period,
-/// metric or kind of content) fades the old content out and the new one in.
-/// New data under the same key keeps the same chart, so fl_chart animates the
+/// metric or kind of content) fades the old content out and the new one in; a
+/// new bar chart also lets its bars rise while it fades in ([_BarProgress]).
+/// New data under the same key keeps the same chart, so fl_chart moves the
 /// bars itself and no second animation is added on top.
 class _ChartArea extends StatefulWidget {
   const _ChartArea({required this.switchKey, required this.child});
@@ -257,11 +261,21 @@ const _noTitles = AxisTitles(sideTitles: SideTitles(showTitles: false));
 FlLine _gridLine(double _) =>
     const FlLine(color: AppColors.hairline, strokeWidth: 1);
 
+/// A y-axis label. It stays on one line and shrinks when it is wider than the
+/// space of the axis ("12.5 km", "40'00\"" with a large system font) instead
+/// of wrapping into the label below it.
 Widget _yText(String text) => Align(
       alignment: Alignment.centerRight,
       child: Padding(
         padding: const EdgeInsets.only(right: 8),
-        child: Text(text, style: AppText.bodySm.copyWith(fontSize: 11)),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            text,
+            maxLines: 1,
+            style: AppText.bodySm.copyWith(fontSize: 11),
+          ),
+        ),
       ),
     );
 
@@ -292,23 +306,58 @@ TextStyle get _tooltipStyle => AppText.labelCaption
 String _trim(double v) =>
     v == v.roundToDouble() ? '${v.round()}' : v.toStringAsFixed(1);
 
+/// Label on the pace axis. Unlike [formatPace] it also prints 0 and paces of
+/// 99 minutes or more, which the axis reaches when its step is large.
+String _axisPace(double secPerKm) {
+  final total = secPerKm.round();
+  return "${total ~/ 60}'${(total % 60).toString().padLeft(2, '0')}\"";
+}
+
 // --- Distance / runs: bars ---------------------------------------------------------
 
-class _BarProgress extends StatelessWidget {
+/// Distance or runs per day, as bars.
+///
+/// A bar chart that has just been built draws its bars at 0 for one frame and
+/// then hands fl_chart the real values, so the bars rise once
+/// ([AppMotion.long]). Later data for the same chart moves the bars from where
+/// they are. With "Remove animations" the first frame has the real values.
+class _BarProgress extends StatefulWidget {
   const _BarProgress({required this.series, required this.metric});
 
   final ProgressSeries series;
   final ProgressMetric metric;
 
   @override
+  State<_BarProgress> createState() => _BarProgressState();
+}
+
+class _BarProgressState extends State<_BarProgress> {
+  /// Null before the first build, false for the first frame only.
+  bool? _risen;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_risen != null) return;
+    final instant = AppMotion.of(context, AppMotion.long) == Duration.zero;
+    _risen = instant;
+    if (!instant) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) setState(() => _risen = true);
+      });
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final series = widget.series;
     final buckets = series.buckets;
-    final values = [for (final b in buckets) b.valueFor(metric) ?? 0];
+    final values = [for (final b in buckets) b.valueFor(widget.metric) ?? 0];
     final maxValue = values.fold<double>(0, (m, v) => v > m ? v : m);
-    final isRuns = metric == ProgressMetric.runs;
+    final isRuns = widget.metric == ProgressMetric.runs;
     final maxY = isRuns ? runsAxisMax(maxValue.ceil()) : niceAxisMax(maxValue);
     final interval = maxY / 2;
-    final month = series.period == ProgressPeriod.month;
+    final risen = _risen ?? true;
 
     String valueText(double v) => isRuns
         ? '${v.round()} ${v.round() == 1 ? 'run' : 'runs'}'
@@ -316,74 +365,90 @@ class _BarProgress extends StatelessWidget {
 
     return SizedBox(
       height: _chartHeight,
-      child: BarChart(
-        BarChartData(
-          alignment: BarChartAlignment.spaceAround,
-          minY: 0,
-          maxY: maxY,
-          gridData: FlGridData(
-            show: true,
-            drawVerticalLine: false,
-            horizontalInterval: interval,
-            getDrawingHorizontalLine: _gridLine,
-          ),
-          borderData: FlBorderData(show: false),
-          titlesData: FlTitlesData(
-            topTitles: _noTitles,
-            rightTitles: _noTitles,
-            leftTitles: AxisTitles(
-              sideTitles: SideTitles(
-                showTitles: true,
-                reservedSize: 44,
-                interval: interval,
-                getTitlesWidget: (value, meta) => _yText(
-                  value == 0
-                      ? '0'
-                      : (isRuns ? '${value.round()}' : '${_trim(value)} km'),
-                ),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final barWidth = progressBarWidth(
+            constraints.maxWidth - _yAxisWidth,
+            buckets.length,
+            series.period,
+          );
+          return BarChart(
+            BarChartData(
+              alignment: BarChartAlignment.spaceAround,
+              minY: 0,
+              maxY: maxY,
+              gridData: FlGridData(
+                show: true,
+                drawVerticalLine: false,
+                horizontalInterval: interval,
+                getDrawingHorizontalLine: _gridLine,
               ),
-            ),
-            bottomTitles: AxisTitles(
-              sideTitles: SideTitles(
-                showTitles: true,
-                reservedSize: 24,
-                interval: 1,
-                getTitlesWidget: (value, meta) => _xText(series, value.round()),
-              ),
-            ),
-          ),
-          barTouchData: BarTouchData(
-            touchTooltipData: BarTouchTooltipData(
-              getTooltipColor: (_) => AppColors.primaryDark,
-              getTooltipItem: (group, groupIndex, rod, rodIndex) {
-                final b = buckets[group.x];
-                return BarTooltipItem(
-                  '${shortDayLabel(b.date)}\n${valueText(rod.toY)}',
-                  _tooltipStyle,
-                );
-              },
-            ),
-          ),
-          barGroups: [
-            for (var i = 0; i < buckets.length; i++)
-              BarChartGroupData(
-                x: i,
-                barRods: [
-                  BarChartRodData(
-                    toY: values[i],
-                    color:
-                        i == series.todayIndex
-                            ? AppColors.primary
-                            : AppColors.ink,
-                    width: month ? 5 : 14,
-                    borderRadius: BorderRadius.vertical(
-                      top: Radius.circular(month ? 2 : 4),
+              borderData: FlBorderData(show: false),
+              titlesData: FlTitlesData(
+                topTitles: _noTitles,
+                rightTitles: _noTitles,
+                leftTitles: AxisTitles(
+                  sideTitles: SideTitles(
+                    showTitles: true,
+                    reservedSize: _yAxisWidth,
+                    interval: interval,
+                    getTitlesWidget: (value, meta) => _yText(
+                      value == 0
+                          ? '0'
+                          : (isRuns
+                              ? '${value.round()}'
+                              : '${_trim(value)} km'),
                     ),
                   ),
-                ],
+                ),
+                bottomTitles: AxisTitles(
+                  sideTitles: SideTitles(
+                    showTitles: true,
+                    reservedSize: 24,
+                    interval: 1,
+                    getTitlesWidget: (value, meta) =>
+                        _xText(series, value.round()),
+                  ),
+                ),
               ),
-          ],
-        ),
+              barTouchData: BarTouchData(
+                touchTooltipData: BarTouchTooltipData(
+                  getTooltipColor: (_) => AppColors.primaryDark,
+                  getTooltipItem: (group, groupIndex, rod, rodIndex) {
+                    final b = buckets[group.x];
+                    // The day's own value, not the height of a rising bar.
+                    return BarTooltipItem(
+                      '${shortDayLabel(b.date)}\n${valueText(values[group.x])}',
+                      _tooltipStyle,
+                    );
+                  },
+                ),
+              ),
+              barGroups: [
+                for (var i = 0; i < buckets.length; i++)
+                  BarChartGroupData(
+                    x: i,
+                    barRods: [
+                      BarChartRodData(
+                        toY: risen ? values[i] : 0.0,
+                        color: i == series.todayIndex
+                            ? AppColors.primary
+                            : AppColors.ink,
+                        width: barWidth,
+                        borderRadius: BorderRadius.vertical(
+                          top: Radius.circular(
+                            (barWidth * 0.3).clamp(2.0, 6.0).toDouble(),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+              ],
+            ),
+            duration: AppMotion.of(context, AppMotion.long),
+            curve: AppMotion.curve,
+          );
+        },
       ),
     );
   }
@@ -392,8 +457,13 @@ class _BarProgress extends StatelessWidget {
 // --- Pace: line ------------------------------------------------------------------------
 
 /// Pace per day. Lower = faster; the axis is not inverted, so every number is
-/// a plain pace value (same convention as the pace chart on the run detail
-/// screen). x is shifted by +1 so the first and last points are not clipped.
+/// a plain pace value (same convention and the same fill as the pace chart on
+/// the run detail screen). x is shifted by +1 so the first and last points are
+/// not clipped.
+///
+/// The axis covers the running paces ([paceAxisFor]). A day outside it (a
+/// walk, a GPS error) is drawn on the edge of the chart with a hollow dot, and
+/// its tooltip still shows the real pace.
 class _PaceChart extends StatelessWidget {
   const _PaceChart({required this.series});
 
@@ -402,20 +472,24 @@ class _PaceChart extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final buckets = series.buckets;
-    final spots = <FlSpot>[];
+    final paces = <int, double>{}; // bucket index -> pace of that day
     for (var i = 0; i < buckets.length; i++) {
       final pace = buckets[i].paceSecPerKm;
-      if (pace != null) spots.add(FlSpot(i + 1.0, pace));
+      if (pace != null) paces[i] = pace;
     }
-    if (spots.isEmpty) {
+    if (paces.isEmpty) {
       // Runs exist but none has a usable pace (e.g. zero distance).
       return const _Message('No pace data in this period.');
     }
-    final paces = spots.map((s) => s.y);
-    final axis = paceAxis(
-      paces.reduce((a, b) => a < b ? a : b),
-      paces.reduce((a, b) => a > b ? a : b),
-    );
+    final axis = paceAxisFor(paces.values);
+    final spots = [
+      for (final e in paces.entries)
+        FlSpot(e.key + 1.0, e.value.clamp(axis.min, axis.max).toDouble()),
+    ];
+    bool offAxis(FlSpot spot) {
+      final pace = paces[spot.x.round() - 1];
+      return pace != null && (pace < axis.min || pace > axis.max);
+    }
 
     return SizedBox(
       height: _chartHeight,
@@ -438,9 +512,9 @@ class _PaceChart extends StatelessWidget {
             leftTitles: AxisTitles(
               sideTitles: SideTitles(
                 showTitles: true,
-                reservedSize: 44,
+                reservedSize: _yAxisWidth,
                 interval: axis.step,
-                getTitlesWidget: (value, meta) => _yText(formatPace(value)),
+                getTitlesWidget: (value, meta) => _yText(_axisPace(value)),
               ),
             ),
             bottomTitles: AxisTitles(
@@ -463,8 +537,10 @@ class _PaceChart extends StatelessWidget {
               getTooltipColor: (_) => AppColors.primaryDark,
               getTooltipItems: (touched) => touched.map((s) {
                 final b = buckets[s.x.round() - 1];
+                // The day's own pace: s.y is the edge for a day off the axis.
                 return LineTooltipItem(
-                  '${shortDayLabel(b.date)}\n${formatPace(s.y)} /km',
+                  '${shortDayLabel(b.date)}\n'
+                  '${formatPace(b.paceSecPerKm)} /km',
                   _tooltipStyle,
                 );
               }).toList(),
@@ -477,10 +553,28 @@ class _PaceChart extends StatelessWidget {
               color: AppColors.primary,
               barWidth: 2.5,
               isStrokeCapRound: true,
-              dotData: const FlDotData(show: true),
+              dotData: FlDotData(
+                show: true,
+                getDotPainter: (spot, percent, bar, index) => offAxis(spot)
+                    ? FlDotCirclePainter(
+                        radius: 2.5,
+                        color: AppColors.surface,
+                        strokeWidth: 1.5,
+                        strokeColor: AppColors.primary,
+                      )
+                    : FlDotCirclePainter(
+                        radius: 4,
+                        color: AppColors.primary,
+                        strokeColor: AppColors.primary,
+                      ),
+              ),
+              belowBarData:
+                  BarAreaData(show: true, color: AppColors.primaryFill),
             ),
           ],
         ),
+        duration: AppMotion.of(context, AppMotion.long),
+        curve: AppMotion.curve,
       ),
     );
   }
