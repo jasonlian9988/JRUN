@@ -93,6 +93,13 @@ View (widgets) -> ViewModel (ChangeNotifier) -> Repository / Service -> Firestor
 - `views/`: `auth/`, `profile/`, `shell/main_shell.dart` (bottom nav), `run/run_screen.dart`,
   `history/` (list screen; detail screen is a full-bleed map behind a
   draggable sheet, same mechanic as Events — see below).
+- Run review (13 Nov, in `main` since 20 Nov; device test reported as passed 20 Nov): "hold Finish" calls `RunViewModel.finish()`, which stops tracking and moves to
+  `RunPhase.review` without writing. `RunScreen` then shows `ActivityDetailScreen.review(...)` (preview mode: an activity with no id never watches
+  Firestore, has no back button or sync chip and shows a "Review run" chip) with `views/run/run_review_bar.dart` (`RunReviewBar`: hint lines, "Save
+  run" / "Retry save", "Discard") as its `Scaffold.bottomNavigationBar`. `confirmSave()` / `retrySave()` only act in `review` / `saveFailed`, so a
+  second tap never writes twice; `discard()` writes nothing and is ignored while saving. Back on the review page asks "Discard this run?". 
+  `domain/run_review.dart` (`reviewHints`, enum `ReviewHint`, reusing the limits of `domain/prediction.dart`) and `utils/run_review_text.dart` give at
+  most two hints that only inform and never block saving.
 - `domain/run_detail.dart`: `kmSplits()` turns `splitSeconds` into per-km `KmSplit`
   rows (pace, partial-km flag), shared by the Splits table and the pace trend chart
   (`views/history/pace_trend_chart.dart`, `fl_chart`) on the activity detail screen.
@@ -158,7 +165,7 @@ View (widgets) -> ViewModel (ChangeNotifier) -> Repository / Service -> Firestor
   updates this week's entry after every profile edit (fire-and-forget, ignores "not-found"). Earlier weeks are not updated.
 - Logout guard: `repositories/pending_sync_repository.dart` (counts runs still waiting to sync; local cache only, works offline),
   `views/profile/logout_flow.dart` (`confirmLogout`: warns "N runs have not been synced yet" before logging out), `utils/sync_text.dart`.
-- Admin event management (20 Nov, branch `feature/admin-events`): an admin is a user with a document at `admins/{uid}` (created by hand in
+- Admin event management (20 Nov, in `main` since 20 Nov, NOT verified on device): an admin is a user with a document at `admins/{uid}` (created by hand in
   the Firebase console; the app only reads it). `repositories/admin_repository.dart` (`AdminSource`, `AdminRepository.isAdmin`: one get,
   any error = not admin) -> `viewmodels/admin_viewmodel.dart` (`AdminViewModel`, provided by `ProfileGate` next to `ProfileStore`, so one check
   per sign-in) -> a "Manage events" row with an "Admin" chip in `ProfilePage` (`ProfileActionList.onManageEvents`, null = hidden).
@@ -187,7 +194,10 @@ View (widgets) -> ViewModel (ChangeNotifier) -> Repository / Service -> Firestor
   own-row inset, badge semantics, bar animation and bars following their runner), and the motion tests `app_motion_test`,
   `pressable_scale_test` (press, cancel, scroll, nested, disabled, haptic only on a completed tap), `pressable_sites_test` (the real
   `PillButton`, bottom-nav Run button, `RunRow`, `EventCard` keep their tap, size and semantics), `animated_number_test`,
-  `animated_fill_bar_test`, `progress_section_test` (fixed chart height, cross-fade, quick switching, same-selection data).
+  `animated_fill_bar_test`, `progress_section_test` (fixed chart height, cross-fade, quick switching, same-selection data). The review step:
+  `run_review_test` (hints and their limits), `run_viewmodel_test` (hand-written fakes that `implement` `LocationTrackingService` and
+  `ActivityRepository`, so no Firebase and no GPS; phases, one write only, failed save, discard) and `activity_detail_preview_test` (preview mode
+  and `RunReviewBar`).
   Admin events: `event_form_rules_test`, `event_form_viewmodel_test`, `admin_events_viewmodel_test` (also `AdminViewModel`),
   `admin_screens_test` (admin row, list, filter, empty / error, form banner, back and cancel dialogs, offline message); fakes in
   `test/admin_fakes.dart`.
