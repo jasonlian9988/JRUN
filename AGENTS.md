@@ -158,6 +158,25 @@ View (widgets) -> ViewModel (ChangeNotifier) -> Repository / Service -> Firestor
   updates this week's entry after every profile edit (fire-and-forget, ignores "not-found"). Earlier weeks are not updated.
 - Logout guard: `repositories/pending_sync_repository.dart` (counts runs still waiting to sync; local cache only, works offline),
   `views/profile/logout_flow.dart` (`confirmLogout`: warns "N runs have not been synced yet" before logging out), `utils/sync_text.dart`.
+- Admin event management (20 Nov, branch `feature/admin-events`): an admin is a user with a document at `admins/{uid}` (created by hand in
+  the Firebase console; the app only reads it). `repositories/admin_repository.dart` (`AdminSource`, `AdminRepository.isAdmin`: one get,
+  any error = not admin) -> `viewmodels/admin_viewmodel.dart` (`AdminViewModel`, provided by `ProfileGate` next to `ProfileStore`, so one check
+  per sign-in) -> a "Manage events" row with an "Admin" chip in `ProfilePage` (`ProfileActionList.onManageEvents`, null = hidden).
+  `repositories/event_admin_repository.dart` (`EventAdminSource`: `allEvents` ordered by date descending, limit 200, single-field, no index;
+  `create`, `update`; NO delete; failures as `EventSaveException(EventSaveFailure)`). Saving uses `runTransaction` (timeout 8 s, one
+  attempt) ON PURPOSE: a transaction only runs online, so offline nothing is queued and "No connection, event was not saved" is true
+  (a plain write would reach the server later). Create fails if `events/{id}` exists; update fails if it does not; writes are merges
+  (`imageUrl`, not in the form, is kept); a cleared deadline is written as `FieldValue.delete()`; `updatedAt` = server timestamp.
+  `viewmodels/admin_events_viewmodel.dart` (list, filter by STORED status, Past / "Deadline passed" labels, load / refresh),
+  `viewmodels/event_form_viewmodel.dart` (`EventFormInput` state, errors shown after the first change or at once when editing, Save only
+  when valid and not saving, duplicate name + date checked against the loaded list, its own 10 s timeout as a last resort,
+  `needsCancelConfirmation` only when the status changes TO cancelled). Rules in `domain/event_rules.dart`: `validateEventForm` (same
+  rules as `tool/seed_events`: every text field required except the category link, https links only, deadline <= race day, distance
+  empty = time-based or 0 < km < 1000, description <= 500), `eventSlug(name, date)` (seed slug + "-yyyy-MM-dd"; seeded ids have no date),
+  `isSameEvent`, `isPastEventDate`, `dateKeyOfDay`. Views: `views/admin/manage_events_screen.dart` (`openManageEvents`, `AdminEventCard`),
+  `event_form_screen.dart` ("Add event" / "Edit event", "N items need attention" banner, "Discard changes?", "Mark this event as
+  Cancelled?"), `admin_widgets.dart`. Both screens are a column of at most 640 px on tablets. `RunningEvent.toMap` / `EventCategory.toMap`.
+  The client check only decides what is SHOWN; the Firestore rules (published by hand) decide who may write.
 - `tool/seed_events/`: Node + firebase-admin script that validates and writes events JSON
   (`--dry-run` first). Its service-account key must never be committed.
 - Tests in `test/`: `geo_utils_test`, `run_session_test`, `format_test`, `event_rules_test`,
@@ -169,6 +188,9 @@ View (widgets) -> ViewModel (ChangeNotifier) -> Repository / Service -> Firestor
   `pressable_scale_test` (press, cancel, scroll, nested, disabled, haptic only on a completed tap), `pressable_sites_test` (the real
   `PillButton`, bottom-nav Run button, `RunRow`, `EventCard` keep their tap, size and semantics), `animated_number_test`,
   `animated_fill_bar_test`, `progress_section_test` (fixed chart height, cross-fade, quick switching, same-selection data).
+  Admin events: `event_form_rules_test`, `event_form_viewmodel_test`, `admin_events_viewmodel_test` (also `AdminViewModel`),
+  `admin_screens_test` (admin row, list, filter, empty / error, form banner, back and cancel dialogs, offline message); fakes in
+  `test/admin_fakes.dart`.
 
 ## 6. Firestore (NoSQL; the ERD is a logical model)
 ```
@@ -178,8 +200,11 @@ users/{uid}/activities/{id}          startedAt, endedAt, durationSeconds (moving
 leaderboards/{weekId}/entries/{uid}  displayName, totalDistanceKm, updatedAt   (rank is NOT stored)
 events/{slug}                        name, description, date ("yyyy-MM-dd"), stateCode, city, venue, organiserName, officialUrl,
                                      status, registrationDeadline? ("yyyy-MM-dd"), updatedAt,
-                                     categories: [{name, distanceKm (number or null = time-based), registrationUrl}]
-                                     (seeded from JSON by tool/seed_events, never written by the app)
+                                     categories: [{name, distanceKm (number or null = time-based), registrationUrl}],
+                                     imageUrl? (seeded only)
+                                     (seeded from JSON by tool/seed_events, or written by an admin from "Manage events";
+                                     ids: seeded = slug of the name, admin-created = slug of the name + "-yyyy-MM-dd")
+admins/{uid}                         (no fields needed; the document existing = admin; created by hand, never written by the app)
 ```
 Events rules (implemented in `domain/event_rules.dart`, unit-tested):
 - Dates are **date-only strings** in Malaysia time, not Timestamps. ISO strings sort in time
@@ -244,10 +269,13 @@ Leaderboard rules (implemented in `domain/leaderboard_rules.dart` and `RankViewM
 - Display names are visible to every signed-in user (privacy note for the report / usability test consent).
 Rules summary: `signedIn()` = authenticated AND `email_verified`; users and their activities are
 owner-only; leaderboard entries readable by any signed-in user, writable by the owner,
-no delete; events read-only. A single-field index exemption for `activities.route` exists.
+no delete; events readable by any signed-in user and (since 20 Nov, once the rules are published) created / updated only by an
+admin (`exists(/databases/$(database)/documents/admins/$(request.auth.uid))`), never deleted; `admins/{uid}` readable only by that
+user, never written by the app. A single-field index exemption for `activities.route` exists.
 Known limitation: leaderboard totals are written by the client (no Cloud Functions), so
 they can be tampered with. Malaysian states are a Dart constant list, not a collection.
-Use `WriteBatch`, not transactions (transactions need to be online).
+Use `WriteBatch`, not transactions (transactions need to be online). The one exception is the admin event save, which must NOT
+work offline (see "Admin event management" in section 5).
 
 ## 7. Design system ("Kinetic Amber"; `docs/DESIGN.md` and the Stitch HTML mock-ups are not in this repository, so the values below and `lib/theme/` are the source of truth)
 Colors: canvas `#FAF7F1`, surface `#FFFFFF`, tint `#FDEFE2`, amber primary `#DE8A46`,
@@ -268,6 +296,10 @@ Decided 28 Oct and now implemented: a **personal weekly distance goal** (optiona
 Home; implemented 1 Nov, device test passed) and a **daily-run streak** (derived on device from activities, Malaysia dates; shown in
 the Home statistics, verified 29 Oct). **Badges**: decided 11 Nov NOT to build (too close to the 13 Nov freeze; no FR row, no tests, no UI); do not start them.
 Always call the goal a "weekly goal", never a "challenge".
+**Admin event management** (decided 20 Nov for the supervisor review on 24 Nov, after the freeze): add / edit events in the app for
+admins only. Not built on purpose: delete, notifications to runners, entry counts, refunds, archive, an admin dashboard, a separate
+admin app, image upload (no Cloud Storage on Spark). The Stitch mock-ups for it (Roster / Live navigation, Garmin / PRO / QR widgets,
+map preview, "participant checkout") are references only.
 Removed on purpose: avatar upload, Google sign-in, phone
 verification, shop/orders/e-tickets, third-party tracking apps, email change, settings
 page, calories, heart rate, sharing, bookmarks, elevation, "GPS verified", route naming, badges.

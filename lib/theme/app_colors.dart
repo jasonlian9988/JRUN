@@ -43,6 +43,9 @@ class AppColors {
   static const amberBorder = Color(0x14DE8A46); // primary @ 8%
   static const avatarBorder = Color(0x33DE8A46); // primary @ 20%
   static const primaryFill = Color(0x2EDE8A46); // primary @ 18%, area under a pace line
+  static const sageTint = Color(0x1F4E9F6E); // secondary @ 12%, "open" pills
+  static const coralTint = Color(0x1FE06D53); // coral @ 12%, "cancelled" pills
+  static const errorTint = Color(0x14BA1A1A); // error @ 8%, form error banner
   static const shadowInk4 = Color(0x0A2B2420);
   static const shadowInk2 = Color(0x052B2420);
   static const shadowAmber35 = Color(0x59DE8A46);

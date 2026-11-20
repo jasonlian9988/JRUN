@@ -5,9 +5,9 @@ import '../../theme/app_text.dart';
 import '../../utils/event_format.dart';
 import '../../widgets/pressable_scale.dart';
 
-// Pre-computed 12% tints (no withOpacity), matching AppColors' convention.
-const _sageTint = Color(0x1F4E9F6E); // secondary @ 12%
-const _coralTint = Color(0x1FE06D53); // coral @ 12%
+// Pre-computed 12% tints (no withOpacity), shared with the admin screens.
+const _sageTint = AppColors.sageTint;
+const _coralTint = AppColors.coralTint;
 
 /// Small pill showing the registration state of an event.
 class RegistrationBadge extends StatelessWidget {

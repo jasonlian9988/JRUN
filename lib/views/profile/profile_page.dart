@@ -5,7 +5,9 @@ import '../../models/user_profile.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_text.dart';
 import '../../widgets/stat_value.dart';
+import '../../viewmodels/admin_viewmodel.dart';
 import '../../viewmodels/profile_store.dart';
+import '../admin/manage_events_screen.dart';
 import '../history/history_screen.dart';
 import 'logout_flow.dart';
 import 'edit_profile_flow.dart';
@@ -26,6 +28,7 @@ class ProfilePage extends StatelessWidget {
     final store = context.watch<ProfileStore>();
     final profile = store.profile;
     final email = FirebaseAuth.instance.currentUser?.email ?? '';
+    final isAdmin = context.watch<AdminViewModel>().isAdmin;
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
@@ -41,7 +44,7 @@ class ProfilePage extends StatelessWidget {
           onEdit: () => openEditProfile(context),
         ),
         const SizedBox(height: 20),
-        _ActionList(
+        ProfileActionList(
           onHistory: () => Navigator.of(context).push(
             MaterialPageRoute(
               builder: (_) => HistoryScreen(uid: profile.uid),
@@ -49,6 +52,7 @@ class ProfilePage extends StatelessWidget {
           ),
           onEdit: () => openEditProfile(context),
           onReset: () => _openReset(context, email),
+          onManageEvents: isAdmin ? () => openManageEvents(context) : null,
         ),
         const SizedBox(height: 8),
         Center(
@@ -313,16 +317,22 @@ class _StatTile extends StatelessWidget {
   }
 }
 
-class _ActionList extends StatelessWidget {
-  const _ActionList({
+/// The account actions card. Public so a widget test can check the admin row.
+class ProfileActionList extends StatelessWidget {
+  const ProfileActionList({
+    super.key,
     required this.onHistory,
     required this.onEdit,
     required this.onReset,
+    this.onManageEvents,
   });
 
   final VoidCallback onHistory;
   final VoidCallback onEdit;
   final VoidCallback onReset;
+
+  /// Null hides the "Manage events" row (every account that is not an admin).
+  final VoidCallback? onManageEvents;
 
   @override
   Widget build(BuildContext context) {
@@ -346,6 +356,15 @@ class _ActionList extends StatelessWidget {
             _ActionRow(icon: Icons.person_outline, label: 'Edit profile', onTap: onEdit),
             divider,
             _ActionRow(icon: Icons.lock_outline, label: 'Reset password', onTap: onReset),
+            if (onManageEvents != null) ...[
+              divider,
+              _ActionRow(
+                icon: Icons.edit_calendar_outlined,
+                label: 'Manage events',
+                badge: 'Admin',
+                onTap: onManageEvents!,
+              ),
+            ],
           ],
         ),
       ),
@@ -354,11 +373,19 @@ class _ActionList extends StatelessWidget {
 }
 
 class _ActionRow extends StatelessWidget {
-  const _ActionRow({required this.icon, required this.label, required this.onTap});
+  const _ActionRow({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.badge,
+  });
 
   final IconData icon;
   final String label;
   final VoidCallback onTap;
+
+  /// Small chip after the label ("Admin").
+  final String? badge;
 
   @override
   Widget build(BuildContext context) {
@@ -382,6 +409,19 @@ class _ActionRow extends StatelessWidget {
               child: Text(label,
                   style: AppText.bodyMd.copyWith(fontWeight: FontWeight.w600)),
             ),
+            if (badge != null) ...[
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: AppColors.tint,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(badge!,
+                    style: AppText.labelCaption
+                        .copyWith(color: AppColors.primaryDark)),
+              ),
+              const SizedBox(width: 6),
+            ],
             const Icon(Icons.chevron_right,
                 size: 20, color: AppColors.outlineVariant),
           ],

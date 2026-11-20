@@ -35,7 +35,8 @@ Test devices: realme C55 (phone) and Xiaomi Pad 6 (tablet). Write down their And
   the calendar month, which would be almost empty at the start of a month. Pure logic in `domain/progress_chart.dart`
   (`buildProgress`, axis helpers) with unit tests; widget in `views/home/progress_section.dart`. `flutter analyze` 0 errors,
   `flutter test` 191/191 (29 Oct; one test-only `num`/`double` literal fixed). **Verified on device 29 Oct.**
-- **Home chart fix and polish (16-17 Nov, committed 17 Nov on branch `fix/home-chart`, NOT verified on device)**: found on the Xiaomi Pad 6: one
+- **Home chart fix and polish (16-17 Nov, committed 17 Nov on branch `fix/home-chart`, merged into `main` 20 Nov by fast-forward; the student
+  reported on 20 Nov "home chart没问题了", without a per-item report and without naming the device)**: found on the Xiaomi Pad 6: one
   0.10 km run at 38'58" /km gave the pace chart 36 y-axis labels on top of each other (`paceAxis` used a fixed 60 s step; Week had the same
   bug). Fixes: (1) the pace axis has at most 6 intervals (`maxPaceAxisIntervals`; steps 30 s, then 1, 2, 5, 10, 15, 30, 60 min); (2) the
   axis is sized from the paces inside the prediction's running window (150-720 s/km) when there are any (`paceAxisFor`), and a day
@@ -52,7 +53,8 @@ Test devices: realme C55 (phone) and Xiaomi Pad 6 (tablet). Write down their And
   rendered to images from a widget test with the bundled fonts at 360 px and 800 px. Known limits: on a phone the chart is below the first
   screen, so the first rise can be over before the user scrolls to it; a pace under 2'30" /km on the bottom edge is covered by unit tests
   only.
-- **Prediction starts from the best run (17 Nov, committed on branch `fix/home-chart`, NOT verified on device)**: the student saw
+- **Prediction starts from the best run (17 Nov, committed on branch `fix/home-chart`, merged into `main` 20 Nov; the student's 20 Nov
+  report covered the chart, the prediction card was not mentioned separately)**: the student saw
   "5K 39:30 · Personal estimate · based on 6 runs" next to a recorded 5.27 km in 32:12. Cause: the personal estimate was the fitted
   line, i.e. an average run, and the easy runs (9'16", 9'45" /km) counted as much as the good one; the slope was clamped to 1.00, so
   the estimate was the average pace (7'54" /km) times the distance. Now both estimates scale the runner's best run of 2 km or more
@@ -62,6 +64,21 @@ Test devices: realme C55 (phone) and Xiaomi Pad 6 (tablet). Write down their And
   `prediction_test` (numbers checked against an independent calculation; 5 of 5 broken versions were caught); `flutter analyze`
   0 errors (10 info hints, none new), `flutter test` 384/384. To check on the device: the student's account should now show a 5K of
   about 30:30 if the 27 Oct run is the best one. Report: the FR10-FR12 text and the ML chapter must describe this rule.
+- **Admin event management (20 Nov, branch `feature/admin-events` from `main` 490b360, NOT committed, NOT verified on device; for the
+  supervisor review on Tue 24 Nov)**: an account with a document at `admins/{uid}` sees "Manage events" (with an "Admin" chip) in
+  Profile: a list of every event (past ones too, labelled "Past"; "Deadline passed" for open events whose deadline is over) with
+  All / Open / Closed / Cancelled chips, and an add / edit form with the fields of `events/{slug}` (name, description <= 500,
+  date and optional deadline from a date picker, state, city, venue, organiser, https official link, status Open | Closed | Cancelled,
+  categories with an optional distance and link). Inline errors plus "N items need attention", Save only when valid, "Discard
+  changes?" on back, "Mark this event as Cancelled?" when the status changes to Cancelled, "Event saved" snackbar. No delete anywhere.
+  Saving is a Firestore transaction on purpose (only online; offline: "No connection, event was not saved" and nothing is queued).
+  Details and file list: AGENTS.md section 5. Tests: +59 (`event_form_rules_test` 23, `event_form_viewmodel_test` 17,
+  `admin_events_viewmodel_test` 8, `admin_screens_test` 11); mutation checks: 14 of 14 broken versions were caught. `flutter analyze`
+  0 errors (10 info hints, none new), `flutter test` 443/443. **Still to do by hand (Firebase console)**: publish the new rules for
+  `events` and `admins` (until then every save fails with "This account is not allowed to change events." and the row stays hidden for
+  everyone), create `admins/<uid>` for the demo account. Decisions with the student (20 Nov): https links only and description, venue,
+  organiser required (same as the seed script); a transaction instead of a timed-out plain write. Report: needs a new FR row and use
+  case (admin adds / edits events), the `admins` collection in the ERD and data dictionary, and the new classes in the class diagram.
 
 - **Activity detail redesign (28 Oct)**: full-bleed map behind a draggable sheet (same mechanic as Events), flat stat
   layout (Duration, Avg pace, Fastest split), per-km pace trend chart (`fl_chart`), Splits table with bars (normal = ink,
@@ -256,7 +273,9 @@ Only 5 km and 10 km. Computed on the device, never stored. Pure functions in `do
 | 13 Nov (Fri) | **System Preview** + test plan due. Feature freeze |
 | 14 - 15 Nov (weekend) | Usability test with 5-8 people (release apk) |
 | 16 - 19 Nov | Bug fixes only; run the test cases and record results |
-| 20 Nov (Fri) | **Final System Testing** |
+| 20 Nov (Fri) | **Final System Testing**. Home chart and prediction fix merged into `main`; admin event management started on `feature/admin-events` |
+| 21 - 23 Nov | Run review device test (21 Nov); publish the rules and create `admins/<uid>`; admin events device test on both devices (23 Nov) |
+| 24 Nov (Tue) | Supervisor review of the admin event management |
 | 21 Nov - 4 Dec | Report (implementation, testing, usability), ERD/class diagram; draft 4 Dec |
 | 5 - 11 Dec | Final report 11 Dec |
 Cut triggers: chart not started by 5 Nov -> one metric chart + numbers for the rest (and edit the FR row);
@@ -271,6 +290,10 @@ prediction personal fit is cut LAST (it carries the "complex algorithm" criterio
   persisted; `MalaysiaState` is a constant, `EventCategory` is embedded; `rank` is not stored; `AuthRepository` has
   email-verification methods; new since then: `UserProfile.weeklyGoalKm`, `WeeklyGoalInput` / `GoalProgress`,
   `RankedEntry`, `OwnStanding`, `NextTarget` (`Leading`, `Chase`, `ChaseTopList`, `NoTarget`), `LastWeekResult`.
+  Admin events (20 Nov): the `admins/{uid}` collection (ERD, data dictionary); `AdminSource` / `AdminRepository`, `EventAdminSource` /
+  `EventAdminRepository`, `EventSaveException` / `EventSaveFailure`, `AdminViewModel`, `AdminEventsViewModel` (`AdminEventFilter`),
+  `EventFormViewModel` (`EventSaveOutcome`), `EventFormInput` / `EventCategoryInput` / `EventFormErrors` / `EventCategoryErrors`;
+  `RunningEvent.toMap`. The report's statement that events are read-only / seeded only is no longer true.
 - The report (`docs/FYP_Report_text.md`, images removed) still contains known errors: references to
   weekly challenges/badges, "Firebase is free for education", Google Maps, iOS support, template
   leftovers ("Recycling Management System"), informal sentences in 1.1.2/1.1.3, Algorithm 4

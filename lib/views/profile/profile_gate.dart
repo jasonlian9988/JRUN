@@ -4,6 +4,7 @@ import '../../models/user_profile.dart';
 import '../../repositories/user_repository.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_text.dart';
+import '../../viewmodels/admin_viewmodel.dart';
 import '../../viewmodels/auth_viewmodel.dart';
 import '../../viewmodels/profile_setup_viewmodel.dart';
 import '../../viewmodels/profile_store.dart';
@@ -37,8 +38,16 @@ class _ProfileGateState extends State<ProfileGate> {
   }
 
   Widget _shell(UserProfile profile) {
-    return ChangeNotifierProvider<ProfileStore>(
-      create: (_) => ProfileStore(profile),
+    return MultiProvider(
+      providers: [
+        ChangeNotifierProvider<ProfileStore>(
+          create: (_) => ProfileStore(profile),
+        ),
+        // One admin check per sign-in (this gate is keyed by the uid).
+        ChangeNotifierProvider<AdminViewModel>(
+          create: (_) => AdminViewModel(uid: widget.uid)..check(),
+        ),
+      ],
       child: const MainShell(),
     );
   }

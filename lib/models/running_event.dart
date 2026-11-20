@@ -24,9 +24,18 @@ class EventCategory {
       registrationUrl: _text(m['registrationUrl']),
     );
   }
+
+  /// The map stored inside `events.categories` (the shape the seed script
+  /// writes: a missing distance or link is stored as null).
+  Map<String, Object?> toMap() => {
+        'name': name,
+        'distanceKm': distanceKm,
+        'registrationUrl': registrationUrl,
+      };
 }
 
-/// Document in the top-level `events` collection (admin-entered, read-only).
+/// Document in the top-level `events` collection. Runners only read it;
+/// an admin writes it from "Manage events" (or the seed script).
 class RunningEvent implements DatedEvent {
   const RunningEvent({
     required this.id,
@@ -108,6 +117,25 @@ class RunningEvent implements DatedEvent {
           : const [],
     );
   }
+
+  /// The fields an admin edits, as they are stored. Not included: the id
+  /// (it is the document id), `imageUrl` (not in the form; a merge write
+  /// keeps an existing one) and `updatedAt` (set by the repository).
+  /// `registrationDeadline` is null when there is none; the repository leaves
+  /// it out of a new event and deletes it from an existing one.
+  Map<String, Object?> toMap() => {
+        'name': name,
+        'description': description,
+        'date': date,
+        'stateCode': stateCode,
+        'city': city,
+        'venue': venue,
+        'organiserName': organiserName,
+        'officialUrl': officialUrl,
+        'status': status.name,
+        'registrationDeadline': registrationDeadline,
+        'categories': [for (final c in categories) c.toMap()],
+      };
 }
 
 /// Trimmed non-empty string, or null.

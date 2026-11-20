@@ -5,6 +5,8 @@
 /// with `compareTo` and queried with `>=` in Firestore.
 library;
 
+import 'malaysia_states.dart';
+
 /// Value stored in `events.status`. It is a manual override only:
 /// `open` means "no override", the registration deadline can still close it.
 enum EventStatus { open, closed, cancelled }
@@ -44,6 +46,11 @@ DateTime? parseDateKey(String? key) {
 }
 
 bool isValidDateKey(String? key) => parseDateKey(key) != null;
+
+/// "yyyy-MM-dd" of the calendar day of [day] as the date picker gives it
+/// (only year, month and day are used, the time zone is ignored).
+String dateKeyOfDay(DateTime day) =>
+    _keyOf(DateTime.utc(day.year, day.month, day.day));
 
 String _keyOf(DateTime utcDate) =>
     '${utcDate.year.toString().padLeft(4, '0')}-${_two(utcDate.month)}-${_two(utcDate.day)}';
@@ -122,3 +129,308 @@ List<T> visibleEvents<T extends DatedEvent>(
   });
   return result;
 }
+
+/// True when the race day of an event is before today (both "yyyy-MM-dd").
+/// An invalid date is never "past".
+bool isPastEventDate(String date, String todayKey) =>
+    isValidDateKey(date) && date.compareTo(todayKey) < 0;
+
+// --- Admin event form ----------------------------------------------------------
+//
+// The same rules as tool/seed_events/seed_events.js, so an event written from
+// the app looks like a seeded one: every text field except the optional
+// registration link is required, links are https, a distance is a positive
+// number below 1000 km or empty (time-based race).
+
+/// The longest description the form accepts.
+const int maxEventDescriptionLength = 500;
+
+/// A category distance must be below this many km.
+const double maxCategoryDistanceKm = 1000;
+
+/// Fields of the event form that can have an error of their own.
+enum EventField {
+  name,
+  description,
+  date,
+  registrationDeadline,
+  stateCode,
+  city,
+  venue,
+  organiserName,
+  officialUrl,
+
+  /// The category list as a whole ("add at least one category").
+  categories,
+}
+
+/// What the admin typed for one category.
+class EventCategoryInput {
+  const EventCategoryInput({
+    this.name = '',
+    this.distance = '',
+    this.registrationUrl = '',
+  });
+
+  final String name;
+
+  /// Distance in km as typed; empty = time-based race.
+  final String distance;
+
+  /// Optional link; empty = none.
+  final String registrationUrl;
+
+  EventCategoryInput copyWith({
+    String? name,
+    String? distance,
+    String? registrationUrl,
+  }) =>
+      EventCategoryInput(
+        name: name ?? this.name,
+        distance: distance ?? this.distance,
+        registrationUrl: registrationUrl ?? this.registrationUrl,
+      );
+
+  @override
+  bool operator ==(Object other) =>
+      other is EventCategoryInput &&
+      other.name == name &&
+      other.distance == distance &&
+      other.registrationUrl == registrationUrl;
+
+  @override
+  int get hashCode => Object.hash(name, distance, registrationUrl);
+}
+
+/// What the admin entered in the event form.
+class EventFormInput {
+  const EventFormInput({
+    this.name = '',
+    this.description = '',
+    this.date,
+    this.registrationDeadline,
+    this.stateCode,
+    this.city = '',
+    this.venue = '',
+    this.organiserName = '',
+    this.officialUrl = '',
+    this.status = EventStatus.open,
+    this.categories = const [EventCategoryInput()],
+  });
+
+  final String name;
+  final String description;
+
+  /// "yyyy-MM-dd" or null (not chosen yet).
+  final String? date;
+
+  /// "yyyy-MM-dd" or null (no deadline).
+  final String? registrationDeadline;
+  final String? stateCode;
+  final String city;
+  final String venue;
+  final String organiserName;
+  final String officialUrl;
+  final EventStatus status;
+  final List<EventCategoryInput> categories;
+
+  EventFormInput copyWith({
+    String? name,
+    String? description,
+    String? date,
+    String? registrationDeadline,
+    bool clearDeadline = false,
+    String? stateCode,
+    String? city,
+    String? venue,
+    String? organiserName,
+    String? officialUrl,
+    EventStatus? status,
+    List<EventCategoryInput>? categories,
+  }) =>
+      EventFormInput(
+        name: name ?? this.name,
+        description: description ?? this.description,
+        date: date ?? this.date,
+        registrationDeadline: clearDeadline
+            ? null
+            : (registrationDeadline ?? this.registrationDeadline),
+        stateCode: stateCode ?? this.stateCode,
+        city: city ?? this.city,
+        venue: venue ?? this.venue,
+        organiserName: organiserName ?? this.organiserName,
+        officialUrl: officialUrl ?? this.officialUrl,
+        status: status ?? this.status,
+        categories: categories ?? this.categories,
+      );
+
+  @override
+  bool operator ==(Object other) {
+    if (other is! EventFormInput) return false;
+    if (other.categories.length != categories.length) return false;
+    for (var i = 0; i < categories.length; i++) {
+      if (other.categories[i] != categories[i]) return false;
+    }
+    return other.name == name &&
+        other.description == description &&
+        other.date == date &&
+        other.registrationDeadline == registrationDeadline &&
+        other.stateCode == stateCode &&
+        other.city == city &&
+        other.venue == venue &&
+        other.organiserName == organiserName &&
+        other.officialUrl == officialUrl &&
+        other.status == status;
+  }
+
+  @override
+  int get hashCode => Object.hash(name, description, date, registrationDeadline,
+      stateCode, city, venue, organiserName, officialUrl, status,
+      Object.hashAll(categories));
+}
+
+/// Errors of one category; null = fine.
+class EventCategoryErrors {
+  const EventCategoryErrors({this.name, this.distance, this.registrationUrl});
+
+  final String? name;
+  final String? distance;
+  final String? registrationUrl;
+
+  int get count => [name, distance, registrationUrl].whereType<String>().length;
+}
+
+/// Every problem of an [EventFormInput]. [categories] has one entry per
+/// category, in the same order.
+class EventFormErrors {
+  const EventFormErrors({this.fields = const {}, this.categories = const []});
+
+  final Map<EventField, String> fields;
+  final List<EventCategoryErrors> categories;
+
+  /// Number of messages shown in the form ("N items need attention").
+  int get count =>
+      fields.length + categories.fold(0, (sum, c) => sum + c.count);
+
+  bool get isValid => count == 0;
+}
+
+/// A link the app may open: https, a host with a dot, no spaces.
+bool isHttpsUrl(String text) {
+  final t = text.trim();
+  if (t.isEmpty || t.contains(' ')) return false;
+  final uri = Uri.tryParse(t);
+  return uri != null &&
+      uri.scheme == 'https' &&
+      uri.host.isNotEmpty &&
+      uri.host.contains('.');
+}
+
+/// A category distance as typed. Empty text is a time-based race
+/// (`ok` true, `km` null); text that is not a finite number gives `ok` false.
+({bool ok, double? km}) parseCategoryDistance(String text) {
+  final t = text.trim();
+  if (t.isEmpty) return (ok: true, km: null);
+  final km = double.tryParse(t);
+  if (km == null || !km.isFinite) return (ok: false, km: null);
+  return (ok: true, km: km);
+}
+
+/// Every problem of [input], with the texts shown under the fields.
+EventFormErrors validateEventForm(EventFormInput input) {
+  final fields = <EventField, String>{};
+  void required(EventField field, String value, String message) {
+    if (value.trim().isEmpty) fields[field] = message;
+  }
+
+  required(EventField.name, input.name, 'Event name is required');
+
+  if (input.description.trim().isEmpty) {
+    fields[EventField.description] = 'Description is required';
+  } else if (input.description.trim().length > maxEventDescriptionLength) {
+    fields[EventField.description] =
+        'Description must be $maxEventDescriptionLength characters or fewer';
+  }
+
+  final date = input.date;
+  if (date == null || date.isEmpty) {
+    fields[EventField.date] = 'Event date is required';
+  } else if (!isValidDateKey(date)) {
+    fields[EventField.date] = 'Enter a valid date';
+  }
+
+  final deadline = input.registrationDeadline;
+  if (deadline != null && deadline.isNotEmpty) {
+    if (!isValidDateKey(deadline)) {
+      fields[EventField.registrationDeadline] = 'Enter a valid date';
+    } else if (date != null &&
+        isValidDateKey(date) &&
+        deadline.compareTo(date) > 0) {
+      fields[EventField.registrationDeadline] =
+          'Registration deadline must be on or before the event date';
+    }
+  }
+
+  final code = input.stateCode;
+  if (code == null || !malaysiaStates.any((s) => s.code == code)) {
+    fields[EventField.stateCode] = 'Choose a state';
+  }
+
+  required(EventField.city, input.city, 'City is required');
+  required(EventField.venue, input.venue, 'Venue is required');
+  required(EventField.organiserName, input.organiserName,
+      'Organiser name is required');
+
+  if (input.officialUrl.trim().isEmpty) {
+    fields[EventField.officialUrl] = 'Official website is required';
+  } else if (!isHttpsUrl(input.officialUrl)) {
+    fields[EventField.officialUrl] = 'Enter a valid https:// link';
+  }
+
+  if (input.categories.isEmpty) {
+    fields[EventField.categories] = 'Add at least one category';
+  }
+
+  final categories = [
+    for (final c in input.categories) _validateCategory(c),
+  ];
+  return EventFormErrors(fields: fields, categories: categories);
+}
+
+EventCategoryErrors _validateCategory(EventCategoryInput c) {
+  String? distance;
+  final parsed = parseCategoryDistance(c.distance);
+  if (!parsed.ok) {
+    distance = 'Enter a number, or leave it empty for a time-based race';
+  } else if (parsed.km != null && parsed.km! <= 0) {
+    distance = 'Distance must be more than 0 km';
+  } else if (parsed.km != null && parsed.km! >= maxCategoryDistanceKm) {
+    distance = 'Distance must be less than ${maxCategoryDistanceKm.toInt()} km';
+  }
+  final url = c.registrationUrl.trim();
+  return EventCategoryErrors(
+    name: c.name.trim().isEmpty ? 'Category name is required' : null,
+    distance: distance,
+    registrationUrl:
+        url.isNotEmpty && !isHttpsUrl(url) ? 'Enter a valid https:// link' : null,
+  );
+}
+
+/// Document id of a new event: the name in lowercase with every run of other
+/// characters turned into one "-" (the rule of tool/seed_events), then the
+/// date: "PJ Half Marathon", "2025-10-18" -> "pj-half-marathon-2025-10-18".
+/// A name without a latin letter or digit gives "event-2025-10-18".
+String eventSlug(String name, String dateKey) {
+  final base = name
+      .toLowerCase()
+      .replaceAll(RegExp(r'[^a-z0-9]+'), '-')
+      .replaceAll(RegExp(r'^-+|-+$'), '');
+  return '${base.isEmpty ? 'event' : base}-$dateKey';
+}
+
+/// Two events are the same when the names match (ignoring case and spaces
+/// around them) and the dates are equal. Events seeded by the script have an
+/// id without the date, so the id alone cannot find every duplicate.
+bool isSameEvent(String nameA, String dateA, String nameB, String dateB) =>
+    dateA == dateB &&
+    nameA.trim().toLowerCase() == nameB.trim().toLowerCase();
