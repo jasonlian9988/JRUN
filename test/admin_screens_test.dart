@@ -5,8 +5,10 @@ import 'package:JRun/domain/event_rules.dart';
 import 'package:JRun/repositories/event_admin_repository.dart';
 import 'package:JRun/viewmodels/admin_events_viewmodel.dart';
 import 'package:JRun/viewmodels/event_form_viewmodel.dart';
+import 'package:JRun/views/admin/admin_widgets.dart';
 import 'package:JRun/views/admin/event_form_screen.dart';
 import 'package:JRun/views/admin/manage_events_screen.dart';
+import 'package:JRun/views/events/event_widgets.dart';
 import 'package:JRun/views/profile/profile_page.dart';
 
 import 'admin_fakes.dart';
@@ -125,6 +127,19 @@ void main() {
       expect(find.byTooltip('Edit event'), findsNWidgets(2));
       // No delete anywhere.
       expect(find.byIcon(Icons.delete_outline), findsNothing);
+    });
+
+    testWidgets('on a phone the title is drawn at full size', (tester) async {
+      tester.view.physicalSize = const Size(360, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      await pumpList(tester, FakeEventAdmin(events: [sampleEvent()]));
+
+      final title = find.text('Manage events');
+      // On screen (any scaling applied) the same height as laid out.
+      expect(tester.getRect(title).height, tester.getSize(title).height);
+      expect(find.text('Add event'), findsOne);
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('a filter chip shows one status only', (tester) async {
@@ -272,6 +287,36 @@ void main() {
       expect(find.text('Category 2'), findsNothing);
       expect(vm.input.categories.single.name, '6 Hour');
       expect(find.widgetWithText(TextField, '6 Hour'), findsOne);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('an image link shows a preview once it is a valid https link',
+        (tester) async {
+      _tallScreen(tester);
+      final vm = EventFormViewModel(
+          repository: FakeEventAdmin(), editing: sampleEvent());
+      await _openForm(tester, vm);
+      expect(find.text('Image link (optional)'), findsOne);
+      expect(find.byType(EventImageBanner), findsNothing);
+
+      final field = find.ancestor(
+        of: find.text('Image link (optional)'),
+        matching: find.byType(AdminTextField),
+      );
+      final input = find.descendant(of: field, matching: find.byType(TextField));
+
+      await tester.enterText(input, 'https://');
+      await tester.pump();
+      expect(find.byType(EventImageBanner), findsNothing, reason: 'half typed');
+      expect(find.text('Enter a valid https:// link'), findsOne);
+
+      await tester.enterText(input, 'https://img.example.com/pj.jpg');
+      await tester.pump();
+      await tester.pump();
+      expect(find.byType(EventImageBanner), findsOne);
+      expect(find.text('Enter a valid https:// link'), findsNothing);
+      // The test environment cannot load the image: the banner shows its
+      // placeholder instead of throwing.
       expect(tester.takeException(), isNull);
     });
   });

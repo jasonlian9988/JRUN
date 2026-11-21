@@ -173,7 +173,11 @@ View (widgets) -> ViewModel (ChangeNotifier) -> Repository / Service -> Firestor
   `create`, `update`; NO delete; failures as `EventSaveException(EventSaveFailure)`). Saving uses `runTransaction` (timeout 8 s, one
   attempt) ON PURPOSE: a transaction only runs online, so offline nothing is queued and "No connection, event was not saved" is true
   (a plain write would reach the server later). Create fails if `events/{id}` exists; update fails if it does not; writes are merges
-  (`imageUrl`, not in the form, is kept); a cleared deadline is written as `FieldValue.delete()`; `updatedAt` = server timestamp.
+  (fields the form does not know are kept); a cleared deadline or image link is written as `FieldValue.delete()`; `updatedAt` = server
+  timestamp. Event image (21 Nov): an optional "Image link (optional)" field (`EventFormInput.imageUrl`, https only) with a preview drawn by
+  the public `EventImageBanner` (placeholder when the link fails; nothing is loaded until the text is a valid https link,
+  `EventFormViewModel.previewImageUrl`). No upload on purpose: no Cloud Storage on Spark, and storing images in Firestore or on a
+  third-party host was rejected (1 MB document limit, new dependencies, API keys).
   `viewmodels/admin_events_viewmodel.dart` (list, filter by STORED status, Past / "Deadline passed" labels, load / refresh),
   `viewmodels/event_form_viewmodel.dart` (`EventFormInput` state, errors shown after the first change or at once when editing, Save only
   when valid and not saving, duplicate name + date checked against the loaded list, its own 10 s timeout as a last resort,
@@ -211,7 +215,8 @@ leaderboards/{weekId}/entries/{uid}  displayName, totalDistanceKm, updatedAt   (
 events/{slug}                        name, description, date ("yyyy-MM-dd"), stateCode, city, venue, organiserName, officialUrl,
                                      status, registrationDeadline? ("yyyy-MM-dd"), updatedAt,
                                      categories: [{name, distanceKm (number or null = time-based), registrationUrl}],
-                                     imageUrl? (seeded only)
+                                     imageUrl? (https link to an image on the organiser's site; seeded or set in the admin form;
+                                     the app stores no image)
                                      (seeded from JSON by tool/seed_events, or written by an admin from "Manage events";
                                      ids: seeded = slug of the name, admin-created = slug of the name + "-yyyy-MM-dd")
 admins/{uid}                         (no fields needed; the document existing = admin; created by hand, never written by the app)

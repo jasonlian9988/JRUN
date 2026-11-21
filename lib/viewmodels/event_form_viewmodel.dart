@@ -116,7 +116,15 @@ class EventFormViewModel extends ChangeNotifier {
   void setOrganiserName(String v) =>
       _change(_input.copyWith(organiserName: v));
   void setOfficialUrl(String v) => _change(_input.copyWith(officialUrl: v));
+  void setImageUrl(String v) => _change(_input.copyWith(imageUrl: v));
   void setStatus(EventStatus s) => _change(_input.copyWith(status: s));
+
+  /// The image link to preview, or null while it is empty or not a valid
+  /// https link (nothing is loaded for half-typed text).
+  String? get previewImageUrl {
+    final url = _input.imageUrl.trim();
+    return url.isNotEmpty && isHttpsUrl(url) ? url : null;
+  }
 
   void setCategoryName(int id, String v) =>
       _changeCategory(id, (c) => c.copyWith(name: v));
@@ -179,7 +187,7 @@ class EventFormViewModel extends ChangeNotifier {
       organiserName: i.organiserName.trim(),
       officialUrl: i.officialUrl.trim(),
       status: i.status,
-      imageUrl: editing?.imageUrl,
+      imageUrl: i.imageUrl.trim().isEmpty ? null : i.imageUrl.trim(),
       categories: [
         for (final c in i.categories)
           EventCategory(
@@ -260,6 +268,7 @@ EventFormInput _inputOf(RunningEvent e) => EventFormInput(
       venue: e.venue,
       organiserName: e.organiserName,
       officialUrl: e.officialUrl,
+      imageUrl: e.imageUrl ?? '',
       status: e.status,
       categories: [
         for (final c in e.categories)

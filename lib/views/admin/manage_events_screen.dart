@@ -69,6 +69,8 @@ class ManageEventsScreen extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                // The title has a line of its own: next to the back button
+                // and "Add event" it had to shrink on a phone.
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
                   child: Row(
@@ -78,21 +80,19 @@ class ManageEventsScreen extends StatelessWidget {
                         tooltip: 'Back',
                         onPressed: () => Navigator.of(context).pop(),
                       ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          alignment: Alignment.centerLeft,
-                          child: Text('Manage events',
-                              maxLines: 1, style: AppText.headlineLg),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
+                      const Spacer(),
                       _AddEventButton(onTap: () => _openForm(context, null)),
                     ],
                   ),
                 ),
-                const SizedBox(height: 16),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+                  child: Text('Manage events',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppText.headlineLg),
+                ),
+                const SizedBox(height: 14),
                 SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
                   padding: const EdgeInsets.symmetric(horizontal: 16),

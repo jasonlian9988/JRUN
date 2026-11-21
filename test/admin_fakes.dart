@@ -70,6 +70,7 @@ RunningEvent sampleEvent({
   EventStatus status = EventStatus.open,
   String stateCode = 'KUL',
   String officialUrl = 'https://klmarathon.my',
+  String? imageUrl,
   List<EventCategory> categories = const [
     EventCategory(
         name: 'Full Marathon',
@@ -89,6 +90,7 @@ RunningEvent sampleEvent({
       venue: 'Dataran Merdeka',
       organiserName: 'KL Runners',
       officialUrl: officialUrl,
+      imageUrl: imageUrl,
       status: status,
       categories: categories,
     );

@@ -242,6 +242,62 @@ void main() {
     });
   });
 
+  group('image link', () {
+    const seededImage = 'https://cdn.example.com/banner/kl.jfif';
+
+    test('a new event saves the trimmed link, or none when it is blank',
+        () async {
+      final repo = FakeEventAdmin();
+      final vm = EventFormViewModel(repository: repo);
+      fillValid(vm);
+      expect(vm.previewImageUrl, isNull);
+      vm.setImageUrl('  https://img.example.com/pj.jpg ');
+      expect(vm.previewImageUrl, 'https://img.example.com/pj.jpg');
+      expect(await vm.save(), EventSaveOutcome.saved);
+      expect(repo.created.single.imageUrl, 'https://img.example.com/pj.jpg');
+
+      final blank = EventFormViewModel(repository: repo);
+      fillValid(blank);
+      blank
+        ..setDate('2026-12-20')
+        ..setImageUrl('   ');
+      expect(await blank.save(), EventSaveOutcome.saved);
+      expect(repo.created.last.imageUrl, isNull);
+    });
+
+    test('editing keeps the stored link, and clearing it removes it',
+        () async {
+      final repo = FakeEventAdmin();
+      final vm = EventFormViewModel(
+          repository: repo, editing: sampleEvent(imageUrl: seededImage));
+      expect(vm.input.imageUrl, seededImage);
+      expect(vm.previewImageUrl, seededImage);
+      expect(vm.isDirty, isFalse);
+
+      vm.setCity('Shah Alam');
+      expect(await vm.save(), EventSaveOutcome.saved);
+      expect(repo.updated.last.imageUrl, seededImage, reason: 'kept');
+
+      vm.setImageUrl('');
+      expect(vm.isDirty, isTrue);
+      expect(await vm.save(), EventSaveOutcome.saved);
+      expect(repo.updated.last.imageUrl, isNull, reason: 'removed');
+    });
+
+    test('a link that is not https blocks saving and is not previewed', () {
+      final vm = EventFormViewModel(repository: FakeEventAdmin());
+      fillValid(vm);
+      vm.setImageUrl('http://img.example.com/pj.jpg');
+      expect(vm.errors.fields[EventField.imageUrl],
+          'Enter a valid https:// link');
+      expect(vm.canSave, isFalse);
+      expect(vm.previewImageUrl, isNull);
+
+      vm.setImageUrl('https://'); // half typed
+      expect(vm.previewImageUrl, isNull);
+    });
+  });
+
   group('cancel confirmation', () {
     test('is needed only when the status changes to Cancelled', () {
       final add = EventFormViewModel(repository: FakeEventAdmin());

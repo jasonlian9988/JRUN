@@ -1,4 +1,4 @@
-# STATUS (as of 2026-11-20, checked against the code and `flutter test` 487/487 on `main`)
+# STATUS (as of 2026-11-21, checked against the code and `flutter test` 493/493 on `main`)
 
 Test devices: realme C55 (phone) and Xiaomi Pad 6 (tablet). Write down their Android versions for the report's test chapter.
 
@@ -79,6 +79,14 @@ Test devices: realme C55 (phone) and Xiaomi Pad 6 (tablet). Write down their And
   everyone), create `admins/<uid>` for the demo account. Decisions with the student (20 Nov): https links only and description, venue,
   organiser required (same as the seed script); a transaction instead of a timed-out plain write. Report: needs a new FR row and use
   case (admin adds / edits events), the `admins` collection in the ERD and data dictionary, and the new classes in the class diagram.
+  **21 Nov additions (committed on `main`, NOT verified on device)**: (1) the "Manage events" title has a line of
+  its own (next to the back button and "Add event" it was scaled down on the student's phone; new widget test at 360 px); (2) an
+  optional "Image link (optional)" field with a live preview (the student asked for image upload; upload is not possible on Spark, so
+  the admin pastes the https address of the organiser's image, like the seeded events; a cleared link deletes `imageUrl`). Limits for
+  the report: the image lives on someone else's site and can disappear (the app then shows its placeholder), and organisers' promotional
+  images are used for an academic prototype only. Tests: +6, `flutter analyze` 0 errors (10 info hints, none new), `flutter test`
+  493/493; 4 of 4 broken versions of the image rules were caught. The student's first device check (20 Nov, on a phone reported by adb
+  as NTH-NX9, not the realme C55): the "Manage events" row and list appear for the admin account.
 
 - **Activity detail redesign (28 Oct)**: full-bleed map behind a draggable sheet (same mechanic as Events), flat stat
   layout (Duration, Avg pace, Fastest split), per-km pace trend chart (`fl_chart`), Splits table with bars (normal = ink,

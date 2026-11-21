@@ -160,6 +160,10 @@ enum EventField {
   organiserName,
   officialUrl,
 
+  /// Optional link to an image hosted elsewhere. There is no upload: the
+  /// Spark plan has no Cloud Storage.
+  imageUrl,
+
   /// The category list as a whole ("add at least one category").
   categories,
 }
@@ -214,6 +218,7 @@ class EventFormInput {
     this.venue = '',
     this.organiserName = '',
     this.officialUrl = '',
+    this.imageUrl = '',
     this.status = EventStatus.open,
     this.categories = const [EventCategoryInput()],
   });
@@ -231,6 +236,9 @@ class EventFormInput {
   final String venue;
   final String organiserName;
   final String officialUrl;
+
+  /// https link of the event image; empty = none (the app shows a placeholder).
+  final String imageUrl;
   final EventStatus status;
   final List<EventCategoryInput> categories;
 
@@ -245,6 +253,7 @@ class EventFormInput {
     String? venue,
     String? organiserName,
     String? officialUrl,
+    String? imageUrl,
     EventStatus? status,
     List<EventCategoryInput>? categories,
   }) =>
@@ -260,6 +269,7 @@ class EventFormInput {
         venue: venue ?? this.venue,
         organiserName: organiserName ?? this.organiserName,
         officialUrl: officialUrl ?? this.officialUrl,
+        imageUrl: imageUrl ?? this.imageUrl,
         status: status ?? this.status,
         categories: categories ?? this.categories,
       );
@@ -280,12 +290,13 @@ class EventFormInput {
         other.venue == venue &&
         other.organiserName == organiserName &&
         other.officialUrl == officialUrl &&
+        other.imageUrl == imageUrl &&
         other.status == status;
   }
 
   @override
   int get hashCode => Object.hash(name, description, date, registrationDeadline,
-      stateCode, city, venue, organiserName, officialUrl, status,
+      stateCode, city, venue, organiserName, officialUrl, imageUrl, status,
       Object.hashAll(categories));
 }
 
@@ -385,6 +396,10 @@ EventFormErrors validateEventForm(EventFormInput input) {
     fields[EventField.officialUrl] = 'Official website is required';
   } else if (!isHttpsUrl(input.officialUrl)) {
     fields[EventField.officialUrl] = 'Enter a valid https:// link';
+  }
+
+  if (input.imageUrl.trim().isNotEmpty && !isHttpsUrl(input.imageUrl)) {
+    fields[EventField.imageUrl] = 'Enter a valid https:// link';
   }
 
   if (input.categories.isEmpty) {

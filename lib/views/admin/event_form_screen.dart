@@ -7,6 +7,7 @@ import '../../theme/app_text.dart';
 import '../../utils/event_format.dart';
 import '../../viewmodels/event_form_viewmodel.dart';
 import '../../widgets/auth_widgets.dart';
+import '../events/event_widgets.dart';
 import 'admin_widgets.dart';
 
 /// Add / edit one event. Pops `true` after a successful save.
@@ -45,6 +46,7 @@ class _EventFormScreenState extends State<EventFormScreen> {
   late final TextEditingController _venue;
   late final TextEditingController _organiser;
   late final TextEditingController _officialUrl;
+  late final TextEditingController _imageUrl;
   final Map<int, _CategoryControllers> _categories = {};
 
   @override
@@ -58,6 +60,7 @@ class _EventFormScreenState extends State<EventFormScreen> {
     _venue = TextEditingController(text: i.venue);
     _organiser = TextEditingController(text: i.organiserName);
     _officialUrl = TextEditingController(text: i.officialUrl);
+    _imageUrl = TextEditingController(text: i.imageUrl);
     final ids = _vm.categoryIds;
     for (var k = 0; k < ids.length; k++) {
       _categories[ids[k]] = _CategoryControllers(i.categories[k]);
@@ -66,7 +69,15 @@ class _EventFormScreenState extends State<EventFormScreen> {
 
   @override
   void dispose() {
-    for (final c in [_name, _description, _city, _venue, _organiser, _officialUrl]) {
+    for (final c in [
+      _name,
+      _description,
+      _city,
+      _venue,
+      _organiser,
+      _officialUrl,
+      _imageUrl,
+    ]) {
       c.dispose();
     }
     for (final c in _categories.values) {
@@ -240,6 +251,30 @@ class _EventFormScreenState extends State<EventFormScreen> {
                       maxLength: maxEventDescriptionLength,
                       enabled: editable,
                     ),
+                    AdminTextField(
+                      label: 'Image link (optional)',
+                      controller: _imageUrl,
+                      onChanged: vm.setImageUrl,
+                      errorText: f[EventField.imageUrl],
+                      hint: 'https://',
+                      keyboardType: TextInputType.url,
+                      enabled: editable,
+                    ),
+                    Text(
+                      'Paste the address of an image on the organiser\'s page '
+                      '(long-press the image, "Copy image address"). Images '
+                      'are not uploaded; without a link runners see a '
+                      'placeholder.',
+                      style: AppText.bodySm,
+                    ),
+                    if (vm.previewImageUrl != null)
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(16),
+                        child: EventImageBanner(
+                          key: ValueKey(vm.previewImageUrl),
+                          url: vm.previewImageUrl,
+                        ),
+                      ),
                   ]),
                   _Section(title: 'Date', children: [
                     AdminTapField(

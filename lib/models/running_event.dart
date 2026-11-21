@@ -119,10 +119,10 @@ class RunningEvent implements DatedEvent {
   }
 
   /// The fields an admin edits, as they are stored. Not included: the id
-  /// (it is the document id), `imageUrl` (not in the form; a merge write
-  /// keeps an existing one) and `updatedAt` (set by the repository).
-  /// `registrationDeadline` is null when there is none; the repository leaves
-  /// it out of a new event and deletes it from an existing one.
+  /// (it is the document id) and `updatedAt` (set by the repository).
+  /// `registrationDeadline` and `imageUrl` are null when there is none; the
+  /// repository leaves them out of a new event and deletes them from an
+  /// existing one.
   Map<String, Object?> toMap() => {
         'name': name,
         'description': description,
@@ -134,6 +134,7 @@ class RunningEvent implements DatedEvent {
         'officialUrl': officialUrl,
         'status': status.name,
         'registrationDeadline': registrationDeadline,
+        'imageUrl': imageUrl,
         'categories': [for (final c in categories) c.toMap()],
       };
 }

@@ -175,6 +175,22 @@ void main() {
       expect(urlError('http://register.com'), 'Enter a valid https:// link');
     });
 
+    test('image link is optional, but must be https when given', () {
+      String? imageError(String text) =>
+          _errorsOf(_valid.copyWith(imageUrl: text)).fields[EventField.imageUrl];
+
+      expect(imageError(''), isNull);
+      expect(imageError('   '), isNull);
+      // A real seeded banner: a CDN link without a usual image extension.
+      expect(
+          imageError('https://cdn-heyjom-v5-production.heyjom.com/a/b/c.jfif'),
+          isNull);
+      expect(imageError('http://img.example.com/a.jpg'),
+          'Enter a valid https:// link');
+      expect(imageError('not a link'), 'Enter a valid https:// link');
+      expect(_errorsOf(_valid.copyWith(imageUrl: 'x')).count, 1);
+    });
+
     test('count adds field and category errors', () {
       final e = _errorsOf(_valid.copyWith(
         city: '',
@@ -283,7 +299,7 @@ void main() {
       );
       final map = event.toMap();
       expect(map['status'], 'cancelled');
-      expect(map.containsKey('imageUrl'), isFalse, reason: 'not in the form');
+      expect(map['imageUrl'], 'https://img.example.com/a.jpg');
       expect(map.containsKey('id'), isFalse);
       expect(map['categories'], [
         {'name': '6 Hour', 'distanceKm': null, 'registrationUrl': null},
@@ -295,6 +311,7 @@ void main() {
       expect(back.date, event.date);
       expect(back.registrationDeadline, event.registrationDeadline);
       expect(back.status, EventStatus.cancelled);
+      expect(back.imageUrl, event.imageUrl);
       expect(back.categories.first.distanceKm, isNull);
       expect(back.categories.last.distanceKm, 21.1);
     });

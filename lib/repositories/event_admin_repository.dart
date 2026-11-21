@@ -81,13 +81,15 @@ class EventAdminRepository implements EventAdminSource {
       ...event.toMap(),
       'updatedAt': FieldValue.serverTimestamp(),
     };
-    if (event.registrationDeadline == null) {
-      // A merge keeps fields that are left out, so a cleared deadline has to
-      // be deleted explicitly. A new document simply does not get one.
+    // Optional fields that are empty: a merge keeps fields that are left out,
+    // so on an existing event they have to be deleted explicitly. A new
+    // document simply does not get them.
+    for (final key in const ['registrationDeadline', 'imageUrl']) {
+      if (data[key] != null) continue;
       if (isNew) {
-        data.remove('registrationDeadline');
+        data.remove(key);
       } else {
-        data['registrationDeadline'] = FieldValue.delete();
+        data[key] = FieldValue.delete();
       }
     }
     try {
@@ -100,7 +102,7 @@ class EventAdminRepository implements EventAdminSource {
           if (!isNew && !snap.exists) {
             throw const EventSaveException(EventSaveFailure.notFound);
           }
-          // merge: fields the form does not know (imageUrl) are kept.
+          // merge: fields the form does not know are kept.
           tx.set(ref, data, SetOptions(merge: true));
         },
         timeout: saveTimeout,
