@@ -87,6 +87,35 @@ Test devices: realme C55 (phone) and Xiaomi Pad 6 (tablet). Write down their And
   images are used for an academic prototype only. Tests: +6, `flutter analyze` 0 errors (10 info hints, none new), `flutter test`
   493/493; 4 of 4 broken versions of the image rules were caught. The student's first device check (20 Nov, on a phone reported by adb
   as NTH-NX9, not the realme C55): the "Manage events" row and list appear for the admin account.
+- **Achievements and personal bests, Phase 1 (23 Nov, branch `feature/achievements` from `main` a4d331f, NOT committed, NOT verified on
+  device)**: the 11 Nov "no badges" decision was reversed at the student's request. On the Profile tab, above "Log out": "Achievements"
+  (5 cards: First Run, 5K Finisher, 10K Finisher, 10 Runs, Weekly Goal Reached; locked = grey medal + progress line + thin bar; tap =
+  sheet with the description) and "Personal bests" (4 cards: longest distance, longest time, fastest 1 km, fastest 5 km; "--" before a
+  record). Everything is derived in memory from the profile counters and ONE bounded stream of the newest 200 runs; nothing is stored,
+  no schema change, no new dependency (pubspec: only `assets/medals/`). Rules and file list: AGENTS.md section 5. Decisions with the
+  student (23 Nov): runs with a GPS gap over 60 s set no record; the weekly-goal achievement locks again every Monday; the sections sit
+  above "Log out". Tests: +44 (`achievements_test` 12, `personal_bests_test` 18, `achievements_viewmodel_test` 5,
+  `achievements_section_test` 9); 13 of 13 broken versions of the rules were caught (one first try failed to compile and was redone);
+  `flutter analyze` 0 errors (10 info hints, none new), `flutter test` 537/537. Rendered without a device at 360 and 800 px with the real
+  medals: found that `ach_10k.png`, `ach_10runs.png` and `pb_longest_time.png` (500x500) fill only 59-67 % of their canvas against 94-95 %
+  for the other six, so those three medals look smaller; they need to be exported again cropped like the others.
+- **Celebration after a save, Phase 2 (24 Nov, same branch, NOT committed, NOT verified on device; the student asked for it before Phase 1
+  was checked on the realme C55)**: after "Save run" succeeds, what the run newly unlocked or broke plays over the run detail screen,
+  one after another ("1 OF N"): scrim, medal with overshoot and turn, glow, two rings, shine, text sliding up, "Continue"; 44 confetti
+  pieces and 16 streamers in a mixed palette; one haptic tick per badge. Achievement variant "ACHIEVEMENT UNLOCKED"; record variant "NEW
+  PERSONAL BEST" with "old -> new". Before / after are computed in memory from the same inputs (nothing stored, no schema change, no new
+  dependency, `RunViewModel` and its save methods unchanged; only `RunScreen._saveReviewed` wraps `confirmSave`). A failed save, a
+  second tap, runs not loaded yet or any error = no celebration; shown once, never on a rebuild, never on the review page. With "Remove
+  animations" the end state appears at once, without confetti (the spec said "fade only"; the app's rule that every duration goes
+  through `AppMotion.of` makes it instant instead). Debug builds: long-press "Achievements" on Profile plays two samples. Files and
+  rules: AGENTS.md section 5. Tests: +42 (`celebrations_test` 13, `celebration_particles_test` 12, `achievements_viewmodel_test` +5,
+  `celebration_overlay_test` 9, `activity_detail_celebration_test` 3); 13 of 13 broken versions were caught (one first try did not apply
+  because of CRLF line endings and was redone); `flutter analyze` 0 errors (10 info hints, none new), `flutter test` 579/579. Rendered
+  without a device at 360x720, 740x360 and 800x1280 with the real fonts and medals; it matches the HTML reference. Known limits: (1) if the
+  runs were never loaded on this phone (offline first start after a reinstall) the "before" can be incomplete, so 5K / 10K Finisher or
+  the weekly goal could be celebrated a second time; records cannot (no previous value = baseline); (2) "Weekly Goal Reached" is
+  celebrated again every week (agreed 23 Nov); (3) the frame rate on the realme C55 is unknown; debug builds are not representative and
+  the debug trigger does not exist in profile builds, so the real check is a real save in a release build.
 
 - **Activity detail redesign (28 Oct)**: full-bleed map behind a draggable sheet (same mechanic as Events), flat stat
   layout (Duration, Avg pace, Fastest split), per-km pace trend chart (`fl_chart`), Splits table with bars (normal = ink,
@@ -229,7 +258,8 @@ Test devices: realme C55 (phone) and Xiaomi Pad 6 (tablet). Write down their And
   4 NFR rows; not yet reviewed by the student, no case executed, Android versions and names are placeholders);
   report text fixes (FR/ML rows, see "Documents that lag behind the code").
 - **Badges: decided 11 Nov NOT to build** (the student agreed). The 9 Nov gate had passed technically (prediction and charts work), but the
-  13 Nov feature freeze is two days away and badges have no FR row, no tests and no UI. Remove the badge mentions from the report.
+  13 Nov feature freeze is two days away and badges have no FR row, no tests and no UI. **Reversed 23 Nov**: 5 achievements and 4 personal
+  bests are being built (see "Done"); the report needs an FR row, a use case and test cases for them instead of removing the mentions.
 - Clean-up before any demo or usability test: delete the fake entries `test-a` .. `test-d` in `leaderboards/2026-W45` (Firebase
   console) and put the runner's own W45 entry back to the real total (or delete it if there was no run this week). Since 9 Nov W45 is
   "Last week" in the Rank header chip, so the fake entries now also distort the last-week rank.
@@ -299,7 +329,9 @@ Only 5 km and 10 km. Computed on the device, never stored. Pure functions in `do
 | 16 - 19 Nov | Bug fixes only; run the test cases and record results |
 | 20 Nov (Fri) | **Final System Testing**. Home chart and prediction fix, admin event management and (after its device test) the run review step merged into `main` |
 | 21 - 23 Nov | Publish the rules and create `admins/<uid>`; admin events device test on both devices (23 Nov) |
+| 23 Nov | Achievements and personal bests Phase 1 on `feature/achievements` (main unchanged for the review) |
 | 24 Nov (Tue) | Supervisor review of the admin event management |
+| after 24 Nov | Achievements Phase 1 and the celebration (Phase 2, built 24 Nov) device test on the realme C55 |
 | 21 Nov - 4 Dec | Report (implementation, testing, usability), ERD/class diagram; draft 4 Dec |
 | 5 - 11 Dec | Final report 11 Dec |
 Cut triggers: chart not started by 5 Nov -> one metric chart + numbers for the rest (and edit the FR row);
@@ -318,6 +350,10 @@ prediction personal fit is cut LAST (it carries the "complex algorithm" criterio
   `EventAdminRepository`, `EventSaveException` / `EventSaveFailure`, `AdminViewModel`, `AdminEventsViewModel` (`AdminEventFilter`),
   `EventFormViewModel` (`EventSaveOutcome`), `EventFormInput` / `EventCategoryInput` / `EventFormErrors` / `EventCategoryErrors`;
   `RunningEvent.toMap`. The report's statement that events are read-only / seeded only is no longer true.
+  Achievements (23 Nov, no stored data, so no ERD change): `Achievement` / `AchievementId`, `PersonalBest` / `PersonalBests` /
+  `PersonalBestKind`, `RecordRun`, `BrokenRecord`, `AchievementsViewModel`. Celebration (24 Nov, also not stored): `ProgressInputs`,
+  `ProgressSnapshot`, `Celebration` (`AchievementUnlocked`, `RecordBroken`), `SavedRunResult`, `CelebrationOverlay`, `CelebrationFrame`,
+  `CelebrationParticles`, `CelebrationPainter`; `ActivityDetailScreen` takes a list of celebrations.
 - The report (`docs/FYP_Report_text.md`, images removed) still contains known errors: references to
   weekly challenges/badges, "Firebase is free for education", Google Maps, iOS support, template
   leftovers ("Recycling Management System"), informal sentences in 1.1.2/1.1.3, Algorithm 4

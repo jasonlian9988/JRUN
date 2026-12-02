@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:latlong2/latlong.dart';
+import '../../domain/celebrations.dart';
 import '../../domain/run_detail.dart';
 import '../../models/running_activity.dart';
 import '../../repositories/activity_repository.dart';
@@ -8,6 +9,7 @@ import '../../theme/app_text.dart';
 import '../../utils/format.dart';
 import '../../widgets/auth_widgets.dart';
 import '../../widgets/route_maps.dart';
+import '../celebration/celebration_overlay.dart';
 import 'pace_trend_chart.dart';
 
 const _sheetPeek = 0.40;
@@ -31,6 +33,7 @@ class ActivityDetailScreen extends StatefulWidget {
     required this.uid,
     required this.activity,
     this.repository,
+    this.celebrations = const [],
   }) : reviewBar = null;
 
   /// The review page after a run: [activity] has no id yet and [reviewBar]
@@ -40,12 +43,18 @@ class ActivityDetailScreen extends StatefulWidget {
     required this.uid,
     required this.activity,
     required Widget this.reviewBar,
-  }) : repository = null;
+  })  : repository = null,
+        celebrations = const [];
 
   final String uid;
   final RunningActivity activity;
   final ActivityRepository? repository;
   final Widget? reviewBar;
+
+  /// What the run just saved unlocked or broke (RunScreen passes it). Shown
+  /// once over the screen right after it opens, never in preview mode, and
+  /// never again on a rebuild.
+  final List<Celebration> celebrations;
 
   /// An activity without an id is not a Firestore document (yet).
   bool get isPreview => activity.id.isEmpty;
@@ -58,6 +67,9 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> {
   Stream<RunningActivity?>? _stream;
   final _sheet = DraggableScrollableController();
 
+  /// Not shown yet; emptied before it is shown, so it is shown at most once.
+  List<Celebration> _celebrations = const [];
+
   @override
   void initState() {
     super.initState();
@@ -65,6 +77,24 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> {
     if (!widget.isPreview) {
       final repo = widget.repository ?? ActivityRepository();
       _stream = repo.watchActivity(widget.uid, widget.activity.id);
+      _celebrations = widget.celebrations;
+      if (_celebrations.isNotEmpty) {
+        // After the first frame: the screen is already open and readable.
+        WidgetsBinding.instance
+            .addPostFrameCallback((_) => _showCelebrations());
+      }
+    }
+  }
+
+  void _showCelebrations() {
+    final items = _celebrations;
+    _celebrations = const [];
+    if (!mounted || items.isEmpty) return;
+    try {
+      showCelebrations(context, items);
+    } catch (e) {
+      // A celebration must never keep the saved run from being shown.
+      debugPrint('Celebration not shown: $e');
     }
   }
 

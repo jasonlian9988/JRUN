@@ -4,10 +4,12 @@ import 'package:flutter/services.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
+import '../../domain/celebrations.dart';
 import '../../models/running_activity.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_text.dart';
 import '../../utils/format.dart';
+import '../../viewmodels/achievements_viewmodel.dart';
 import '../../viewmodels/profile_store.dart';
 import '../../viewmodels/run_viewmodel.dart';
 import '../../widgets/auth_widgets.dart';
@@ -47,15 +49,32 @@ class _RunScreenState extends State<RunScreen> {
       );
   }
 
-  Future<void> _afterSave(RunningActivity? saved) async {
+  Future<void> _afterSave(
+    RunningActivity? saved, [
+    List<Celebration> celebrations = const [],
+  ]) async {
     if (!mounted || saved == null) return;
     final vm = context.read<RunViewModel>();
     context.read<ProfileStore>().addRun(saved.distanceKm);
     Navigator.of(context).pushReplacement(
       MaterialPageRoute(
-        builder: (_) => ActivityDetailScreen(uid: vm.uid, activity: saved),
+        builder: (_) => ActivityDetailScreen(
+          uid: vm.uid,
+          activity: saved,
+          celebrations: celebrations,
+        ),
       ),
     );
+  }
+
+  /// The achievements above this screen, or null without one (then the run
+  /// is saved exactly as before and nothing is celebrated).
+  AchievementsViewModel? _achievements() {
+    try {
+      return context.read<AchievementsViewModel>();
+    } on ProviderNotFoundException {
+      return null;
+    }
   }
 
   Future<void> _finish() async {
@@ -97,7 +116,15 @@ class _RunScreenState extends State<RunScreen> {
   /// "Save run" (and "Retry save") on the review page.
   Future<void> _saveReviewed() async {
     final vm = context.read<RunViewModel>();
-    await _afterSave(await vm.confirmSave());
+    final achievements = _achievements();
+    if (achievements == null) {
+      await _afterSave(await vm.confirmSave());
+      return;
+    }
+    // Reads the achievements before the save, calls confirmSave once and
+    // compares after it succeeded. A failed save celebrates nothing.
+    final result = await achievements.saveWithCelebrations(vm.confirmSave);
+    await _afterSave(result.activity, result.celebrations);
   }
 
   /// Asks before a reviewed run is thrown away.

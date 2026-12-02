@@ -4,6 +4,7 @@ import '../../models/user_profile.dart';
 import '../../repositories/user_repository.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_text.dart';
+import '../../viewmodels/achievements_viewmodel.dart';
 import '../../viewmodels/admin_viewmodel.dart';
 import '../../viewmodels/auth_viewmodel.dart';
 import '../../viewmodels/profile_setup_viewmodel.dart';
@@ -46,6 +47,12 @@ class _ProfileGateState extends State<ProfileGate> {
         // One admin check per sign-in (this gate is keyed by the uid).
         ChangeNotifierProvider<AdminViewModel>(
           create: (_) => AdminViewModel(uid: widget.uid)..check(),
+        ),
+        // Achievements and personal bests: one bounded read of the newest
+        // runs per sign-in, recomputed when the profile changes.
+        ChangeNotifierProvider<AchievementsViewModel>(
+          create: (c) =>
+              AchievementsViewModel(store: c.read<ProfileStore>())..start(),
         ),
       ],
       child: const MainShell(),

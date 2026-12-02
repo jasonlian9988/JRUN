@@ -188,6 +188,41 @@ View (widgets) -> ViewModel (ChangeNotifier) -> Repository / Service -> Firestor
   `event_form_screen.dart` ("Add event" / "Edit event", "N items need attention" banner, "Discard changes?", "Mark this event as
   Cancelled?"), `admin_widgets.dart`. Both screens are a column of at most 640 px on tablets. `RunningEvent.toMap` / `EventCategory.toMap`.
   The client check only decides what is SHOWN; the Firestore rules (published by hand) decide who may write.
+- Achievements and personal bests (Phase 1, 23 Nov, branch `feature/achievements`, NOT verified on device): derived in memory, NOTHING stored,
+  no schema change. `domain/achievements.dart` (`achievementsFor`: exactly 5 - First Run and 10 Runs from the profile's lifetime `runCount`;
+  5K / 10K Finisher = one VALID run (`isValidRun`) >= 5.0 / 10.0 km among the loaded runs; Weekly Goal Reached = this week's distance
+  (`weekStatsFor`) >= `weeklyGoalKm` (`goalProgress`), locked with "Set a weekly goal" without a goal, and it locks again every Monday).
+  `domain/personal_bests.dart` (`personalBestsFor`: exactly 4 - longest distance, longest moving time, fastest 1 km = smallest split,
+  fastest 5 km = smallest sum of 5 consecutive splits; only runs that pass `isValidRun` AND have `maxGapSeconds <= maxRecordGapSeconds`
+  (60 s, decided with the student 23 Nov); a single split outside 150-720 s is not a record either (a GPS jump inside a valid run);
+  ties keep the earlier run; `brokenRecords(before, after)`: a record without a previous value is a baseline, not broken; equal is not
+  broken). `viewmodels/achievements_viewmodel.dart` (`AchievementsViewModel`: ONE bounded stream, `ActivityRepository.watchActivities`
+  with `achievementsRunLimit` = 200 newest runs (each document comes with its route); listens to `ProfileStore`; provided by
+  `ProfileGate`). `utils/achievement_format.dart` (progress lines rounded DOWN to 0.1 km, record values). Views:
+  `views/profile/medal_image.dart` (`MedalImage`: `assets/medals/` PNG decoded at drawn size, locked = greyscale `ColorFilter` + 45 %
+  opacity, a broken image shows a Material icon), `views/profile/achievements_section.dart` (`AchievementGrid` 2 / 3 / 5 columns,
+  `AchievementCard` with an `AnimatedFillBar` when locked, `showAchievementSheet`, `PersonalBestRow` that scrolls sideways when 4 cards do
+  not fit). Both sections sit on the Profile tab above "Log out".
+- Celebration after a save (Phase 2, 24 Nov, branch `feature/achievements`, NOT verified on device): `domain/celebrations.dart`
+  (`ProgressInputs`, `progressFor` = the one place achievements and records are derived, also used by `AchievementsViewModel`;
+  sealed `Celebration` = `AchievementUnlocked` | `RecordBroken`; `celebrationsBetween` (newly unlocked achievements first, then broken
+  records; an achievement already unlocked is never celebrated again); `celebrationsForSavedRun` (computes before and after from the SAME
+  inputs at the same moment, after = the saved run added and `runCount` + 1; a run with the saved id is left out of "before")).
+  `AchievementsViewModel.saveWithCelebrations(save)` reads `celebrationBase` (null until the runs are loaded = nothing celebrated), calls
+  `save` (`RunViewModel.confirmSave`) once and synchronously, so its phase guard still refuses a second tap; null = failed save = nothing.
+  `RunScreen._saveReviewed` wraps the existing `confirmSave` with it (`RunViewModel` is unchanged) and passes the list to
+  `ActivityDetailScreen(celebrations:)`, which shows it once after its first frame (never in preview mode; the list is emptied before it is
+  shown, so a rebuild never replays it; try/catch so it can never stop the screen from opening). Views in `views/celebration/`:
+  `celebration_motion.dart` (`CelebrationFrame`: every value of the 2.6 s timeline of `tool/preview/achievement_animation_preview.html`),
+  `celebration_particles.dart` (44 confetti, 10 burst + 6 corner streamers, seeded Park-Miller generator, constants computed once, one
+  `CelebrationPainter` with `repaint: controller`; everything fades out from t = 0.92 so nothing freezes in the air; lower the two streamer
+  counts to 6 + 4 if the realme C55 drops frames), `celebration_overlay.dart` (`showCelebrations` = `showGeneralDialog`; ONE
+  `AnimationController`; medal with overshoot and turn, glow, two rings, shine (`ShaderMask` srcATop, only on the medal's pixels), text,
+  late "Continue" (`PillButton`, not tappable before t = 0.5, closes once); "1 OF N"; one medium haptic tick per badge; back closes it).
+  Colours `AppColors.primaryLight`, `celebrationScrim`, `celebrationGlow*`, `celebrationShine*`, `confettiTheme` / `confettiAccent` (the
+  accents are used nowhere else). Texts in `utils/achievement_format.dart` (`celebrationEyebrow`, `celebrationTitle`,
+  `achievementUnlockedLine`, `recordChangeTexts`, `celebrationCounter`). Debug builds only: long-press the "Achievements" title on
+  Profile to play `debugSampleCelebrations()` (behind `kDebugMode`, not in release or profile builds).
 - `tool/seed_events/`: Node + firebase-admin script that validates and writes events JSON
   (`--dry-run` first). Its service-account key must never be committed.
 - Tests in `test/`: `geo_utils_test`, `run_session_test`, `format_test`, `event_rules_test`,
@@ -204,7 +239,15 @@ View (widgets) -> ViewModel (ChangeNotifier) -> Repository / Service -> Firestor
   and `RunReviewBar`).
   Admin events: `event_form_rules_test`, `event_form_viewmodel_test`, `admin_events_viewmodel_test` (also `AdminViewModel`),
   `admin_screens_test` (admin row, list, filter, empty / error, form banner, back and cancel dialogs, offline message); fakes in
-  `test/admin_fakes.dart`.
+  `test/admin_fakes.dart`. Achievements: `achievements_test` (5.0 vs 4.99, 10.0 vs 9.99, 9 vs 10 runs, no goal, zero runs, labels),
+  `personal_bests_test` (valid-run and 60 s gap filter, 4 vs 5 splits, ties, baseline vs broken, several broken at once),
+  `achievements_viewmodel_test`, `achievements_section_test` (cards, greyscale, sheet, columns, sideways scroll, missing image).
+  Celebration: `celebrations_test` (nothing new, first run = First Run only, several at once and their order, already unlocked, 9 -> 10
+  runs, weekly goal crossed / already reached / none, equal record, invalid pace, 60 s gap, saved run already in the stream, texts),
+  `celebration_particles_test` (timeline end points, overshoot, button gate, reduced variant, 44 / 10 / 6, seed, mixed palette, nothing
+  left at t = 1), `saveWithCelebrations` group in `achievements_viewmodel_test` (failed save, not loaded, retry, "before" read first),
+  `celebration_overlay_test` (texts, one haptic per badge, Continue only at the end and only once, "1 OF 2", record variant, reduced
+  motion, dispose mid-way, phone / landscape / tablet), `activity_detail_celebration_test` (once, no replay on rebuild, never in preview).
 
 ## 6. Firestore (NoSQL; the ERD is a logical model)
 ```
@@ -309,7 +352,8 @@ several mock-ups contain features that do NOT exist and must not be built (see s
 Weekly challenges (server-defined, same task for everyone) are removed: not possible on Spark without Cloud Functions.
 Decided 28 Oct and now implemented: a **personal weekly distance goal** (optional `users.weeklyGoalKm`, set in the profile form, progress on
 Home; implemented 1 Nov, device test passed) and a **daily-run streak** (derived on device from activities, Malaysia dates; shown in
-the Home statistics, verified 29 Oct). **Badges**: decided 11 Nov NOT to build (too close to the 13 Nov freeze; no FR row, no tests, no UI); do not start them.
+the Home statistics, verified 29 Oct). **Badges**: decided 11 Nov NOT to build (too close to the 13 Nov freeze); **reversed on 23 Nov at the
+student's request**: exactly 5 achievements and 4 personal bests, derived in memory and never stored (section 5). Do not add more of them.
 Always call the goal a "weekly goal", never a "challenge".
 **Admin event management** (decided 20 Nov for the supervisor review on 24 Nov, after the freeze): add / edit events in the app for
 admins only. Not built on purpose: delete, notifications to runners, entry counts, refunds, archive, an admin dashboard, a separate
@@ -317,7 +361,7 @@ admin app, image upload (no Cloud Storage on Spark). The Stitch mock-ups for it 
 map preview, "participant checkout") are references only.
 Removed on purpose: avatar upload, Google sign-in, phone
 verification, shop/orders/e-tickets, third-party tracking apps, email change, settings
-page, calories, heart rate, sharing, bookmarks, elevation, "GPS verified", route naming, badges.
+page, calories, heart rate, sharing, bookmarks, elevation, "GPS verified", route naming, stored badges or any badge beyond the 5 + 4.
 Splits are in scope (km | pace | bar; no elevation column).
 
 ## 9. Conventions
@@ -335,6 +379,10 @@ Splits are in scope (km | pace | bar; no elevation column).
   bar grows from 0 once). A new animated widget needs a widget test, including one with reduced motion
   (`MediaQuery.copyWith(disableAnimations: true)`); do not use `pumpAndSettle` (pump explicit durations; a controller is only done
   after MORE than its duration, so pump 16 ms extra).
+  The one written exception is the celebration after a save (`views/celebration/`, 2.6 s, decided with the student 23-24 Nov): it is
+  its own full-screen route over the saved run, plays once per badge, waits for "Continue" and never delays the save. It still reads
+  its duration through `AppMotion.of`, so with "Remove animations" it shows its end state at once, without confetti or streamers.
+  Its uppercase eyebrow ("ACHIEVEMENT UNLOCKED", "NEW PERSONAL BEST") and counter ("1 OF 3") are the student's design.
 - Commit style: `feat(scope): ...`, `fix(scope): ...`. Do not commit unless asked.
 - Keep `docs/` in sync: when you change a data field or a class, tell the student which
   diagram/report sections need updating (class diagram, ERD, data dictionary).

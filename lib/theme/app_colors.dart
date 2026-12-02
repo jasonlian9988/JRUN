@@ -49,6 +49,32 @@ class AppColors {
   static const shadowInk4 = Color(0x0A2B2420);
   static const shadowInk2 = Color(0x052B2420);
   static const shadowAmber35 = Color(0x59DE8A46);
+
+  // Celebration overlay after a save (achievement unlocked / new record).
+  static const primaryLight = Color(0xFFF6B26B); // light amber
+  static const celebrationScrim = Color(0xC724140A); // dark brown @ 78%
+  static const celebrationGlow = Color(0x8CDE8A46); // primary @ 55%
+  static const celebrationGlowEdge = Color(0x00DE8A46); // primary @ 0%
+  static const celebrationShine = Color(0xBFFFFFFF); // white @ 75%
+  static const celebrationShineEdge = Color(0x00FFFFFF); // white @ 0%
+
+  /// Confetti and streamers: about half app colours (amber, light amber,
+  /// cream, dark amber, white) and half accent colours, so the burst does not
+  /// look all one colour. The accents are used nowhere else.
+  static const List<Color> confettiTheme = [
+    primary,
+    primaryLight,
+    tint,
+    primaryDark,
+    surface,
+  ];
+  static const List<Color> confettiAccent = [
+    Color(0xFF2FB7A3), // teal
+    Color(0xFF3D7BF0), // blue
+    Color(0xFFE8527A), // pink
+    Color(0xFF7BC043), // green
+    Color(0xFF9B6CF0), // purple
+  ];
 }
 
 class AppShadows {

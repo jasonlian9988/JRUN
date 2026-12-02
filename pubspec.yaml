@@ -71,6 +71,7 @@ flutter:
     - assets/images/logo.png
     - assets/images/malaysia_map.png
     - assets/fonts/
+    - assets/medals/
 
   # To add assets to your application, add an assets section, like this:
   # assets:

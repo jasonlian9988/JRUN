@@ -9,6 +9,7 @@ import '../../viewmodels/admin_viewmodel.dart';
 import '../../viewmodels/profile_store.dart';
 import '../admin/manage_events_screen.dart';
 import '../history/history_screen.dart';
+import 'achievements_section.dart';
 import 'logout_flow.dart';
 import 'edit_profile_flow.dart';
 import 'reset_password_screen.dart';
@@ -54,7 +55,11 @@ class ProfilePage extends StatelessWidget {
           onReset: () => _openReset(context, email),
           onManageEvents: isAdmin ? () => openManageEvents(context) : null,
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 28),
+        const AchievementsSection(),
+        const SizedBox(height: 28),
+        const PersonalBestsSection(),
+        const SizedBox(height: 16),
         Center(
           child: TextButton.icon(
             onPressed: () => confirmLogout(context, uid: profile.uid),

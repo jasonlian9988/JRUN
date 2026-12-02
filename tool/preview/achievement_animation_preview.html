@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>JRun Achievement Animation Preview</title>
+<style>
+:root{--amber:#E08A3C;--amber-d:#B8641F;--brown:#5A2E0E;--cream:#FFF6F0;--ink:#2A1A10}
+*{box-sizing:border-box}
+body{margin:0;background:#e9e2dc;font-family:'Plus Jakarta Sans',system-ui,sans-serif;color:var(--ink);display:flex;flex-direction:column;align-items:center;gap:14px;padding:18px 0 28px}
+.phone{position:relative;width:360px;height:720px;background:var(--cream);border-radius:28px;overflow:hidden;box-shadow:0 10px 40px rgba(0,0,0,.25)}
+.bar{height:56px;display:flex;align-items:center;gap:12px;padding:0 16px;font:700 20px 'Barlow Condensed','Arial Narrow',sans-serif;letter-spacing:.5px}
+.card{margin:8px 16px;background:#fff;border-radius:20px;padding:16px;box-shadow:0 2px 10px rgba(90,46,14,.08)}
+.k{font-size:11px;letter-spacing:1.4px;color:#8a6a55;text-transform:uppercase}
+.big{font:700 44px 'Barlow Condensed','Arial Narrow',sans-serif}
+.row{display:flex;gap:10px}.row .card{flex:1;margin:8px 0 0}
+#scrim{position:absolute;inset:0;background:rgba(36,20,10,.78);opacity:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none}
+canvas{position:absolute;inset:0;pointer-events:none}
+.stage{position:relative;width:220px;height:220px;display:flex;align-items:center;justify-content:center}
+.ring{position:absolute;width:150px;height:150px;border-radius:50%;border:3px solid var(--amber);opacity:0}
+.glow{position:absolute;width:210px;height:210px;border-radius:50%;background:radial-gradient(circle,rgba(224,138,60,.55) 0%,rgba(224,138,60,0) 70%);opacity:0}
+.badge{position:relative;width:150px;height:150px;border-radius:50%;background:conic-gradient(from 210deg,#F6B26B,#E08A3C,#B8641F,#E08A3C,#F6B26B);display:flex;align-items:center;justify-content:center;box-shadow:0 8px 24px rgba(0,0,0,.4);overflow:hidden;opacity:0}
+.badge .inner{width:126px;height:126px;border-radius:50%;background:linear-gradient(160deg,#FFE2BF,#F2A257);display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--brown);border:3px solid rgba(255,255,255,.7)}
+.badge .g{font:700 48px/1 'Barlow Condensed','Arial Narrow',sans-serif}
+.badge .s{font:700 11px 'Plus Jakarta Sans',sans-serif;letter-spacing:1.5px;margin-top:2px}
+.shine{position:absolute;top:-20%;left:-60%;width:40%;height:140%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.75),transparent);transform:skewX(-20deg)}
+.txt{text-align:center;color:#fff;opacity:0;margin-top:6px;padding:0 28px}
+.txt .e{font-size:12px;letter-spacing:2.4px;color:#F6B26B;font-weight:700}
+.txt h2{margin:6px 0 4px;font:700 34px 'Barlow Condensed','Arial Narrow',sans-serif;letter-spacing:.5px}
+.txt p{margin:0;font-size:14px;line-height:1.4;color:#f0e0d2}
+.btn{margin-top:26px;opacity:0;background:var(--amber);color:#fff;border:0;border-radius:28px;padding:14px 48px;font:700 15px 'Plus Jakarta Sans',sans-serif;pointer-events:auto}
+.cnt{position:absolute;top:22px;width:100%;text-align:center;color:#f0e0d2;font-size:12px;letter-spacing:1.4px;opacity:0}
+.ctl{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.ctl button{border:0;border-radius:20px;padding:10px 18px;font:600 14px system-ui;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.2);cursor:pointer}
+.ctl button.on{background:var(--amber);color:#fff}
+small{color:#6b5a4d;max-width:360px;text-align:center}
+</style></head><body>
+<div class="phone" id="phone">
+  <div class="bar">&larr; <span>RUN DETAILS</span></div>
+  <div class="card"><div class="k">Distance</div><div class="big">5.02 <span style="font-size:20px;color:var(--amber-d)">KM</span></div></div>
+  <div class="row"><div class="card"><div class="k">Time</div><div class="big" style="font-size:34px">27:48</div></div><div class="card"><div class="k">Avg pace</div><div class="big" style="font-size:34px">5'32"</div></div></div>
+  <div class="card"><div class="k">Splits</div><div style="height:90px;margin-top:8px;background:repeating-linear-gradient(90deg,#F6D2B0 0 40px,#fff 40px 46px);border-radius:10px"></div></div>
+  <div id="scrim">
+    <div class="cnt" id="cnt"></div>
+    <div class="stage"><div class="glow" id="glow"></div><div class="ring" id="r1"></div><div class="ring" id="r2"></div>
+      <div class="badge" id="badge"><div class="inner"><div class="g" id="g">5K</div><div class="s" id="s">FINISHER</div></div><div class="shine" id="shine"></div></div></div>
+    <div class="txt" id="txt"><div class="e">ACHIEVEMENT UNLOCKED</div><h2 id="title">5K Finisher</h2><p id="desc">You completed a single run of 5 km or more.</p></div>
+    <button class="btn" id="btn">Continue</button>
+    <canvas id="cv" width="720" height="1440" style="width:360px;height:720px"></canvas>
+  </div>
+</div>
+<div class="ctl"><button class="on" data-i="0">5K Finisher</button><button data-i="1">First Run</button><button data-i="2">50 km Club</button><button id="multi">Play 2 in a row</button><button id="rm">Reduced motion: off</button></div>
+<small>Preview of the timing and look only (HTML). One 0-1 timeline drives everything, so it maps 1:1 to a Flutter AnimationController. Total length 2.6 s.</small>
+<script>
+const A=[{g:'5K',s:'FINISHER',t:'5K Finisher',d:'You completed a single run of 5 km or more.'},
+{g:'1',s:'FIRST RUN',t:'First Run',d:'You recorded your first run with JRun.'},
+{g:'50',s:'KM CLUB',t:'50 km Club',d:'Your total distance reached 50 km.'}];
+const $=id=>document.getElementById(id);
+const easeOut=t=>1-Math.pow(1-t,3);
+const back=t=>{const c1=1.9,c3=c1+1;return 1+c3*Math.pow(t-1,3)+c1*Math.pow(t-1,2)};
+const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
+const seg=(t,a,b)=>clamp((t-a)/(b-a));
+const DUR=2600; let reduced=false, raf=null, queue=[], qi=0, qn=0;
+const cv=$('cv'),ctx=cv.getContext('2d');ctx.scale(2,2);
+const THEME=['#E08A3C','#F6B26B','#FFE2BF','#B8641F','#FFFFFF'];
+const ACCENT=['#2FB7A3','#3D7BF0','#E8527A','#7BC043','#9B6CF0'];
+const COL=[...THEME,...ACCENT]; // about half theme colours, half accent colours
+let R=[];
+let P=[];
+function seed(){P=[];let s=7;const r=()=>{s=(s*16807)%2147483647;return s/2147483647};
+ for(let i=0;i<44;i++){const a=r()*Math.PI*2,v=150+r()*260;P.push({vx:Math.cos(a)*v,vy:Math.sin(a)*v-120,w:5+r()*6,h:8+r()*8,c:COL[i%COL.length],rot:r()*6,vr:(r()-.5)*14,delay:r()*.08})}
+ R=[];const pal=i=>COL[(i*3+2)%COL.length];
+ for(let i=0;i<10;i++){const a=-Math.PI/2+(r()-.5)*2.6,v=300+r()*260;R.push({ox:180,oy:300,vx:Math.cos(a)*v,vy:Math.sin(a)*v,len:16,w:6+r()*3,c:pal(i),ph:r()*6,amp:6+r()*7,fr:11+r()*6,g:300+r()*120,delay:0+r()*.1,life:1.5+r()*.5})}
+ for(let i=0;i<6;i++){const left=i%2==0;R.push({ox:left?8:352,oy:-12,vx:(left?1:-1)*(60+r()*130),vy:180+r()*140,len:18,w:6+r()*3,c:pal(i+4),ph:r()*6,amp:7+r()*7,fr:9+r()*5,g:260,delay:.12+r()*.25,life:1.8+r()*.4})}
+}
+function frame(t){ // t in 0..1
+ const ms=t*DUR/1000;
+ $('scrim').style.opacity=seg(t,0,.08);
+ const b=seg(t,.07,.32);
+ const bs=reduced?easeOut(seg(t,.05,.25)):back(b);
+ $('badge').style.opacity=seg(t,.07,.12);
+ $('badge').style.transform=`scale(${bs}) rotate(${reduced?0:(-14*(1-easeOut(b)))}deg)`;
+ const g=seg(t,.12,.5);$('glow').style.opacity=reduced?0.6*seg(t,.1,.3):(g<1?Math.sin(g*Math.PI):0)*0.9+0.25*seg(t,.5,1);
+ $('glow').style.transform=`scale(${.7+.5*easeOut(g)})`;
+ for(const [id,off] of [['r1',.16],['r2',.28]]){const k=seg(t,off,off+.34);$(id).style.opacity=reduced?0:(k>0&&k<1?(1-k)*.8:0);$(id).style.transform=`scale(${1+.9*easeOut(k)})`}
+ const sh=seg(t,.42,.62);$('shine').style.left=(-60+180*easeOut(sh))+'%';$('shine').style.opacity=reduced?0:1;
+ const tx=seg(t,.3,.5);$('txt').style.opacity=tx;$('txt').style.transform=`translateY(${(1-easeOut(tx))*16}px)`;
+ const bt=seg(t,.5,.64);$('btn').style.opacity=bt;$('btn').style.transform=`translateY(${(1-easeOut(bt))*10}px)`;
+ $('cnt').style.opacity=qn>1?seg(t,.1,.3):0;
+ ctx.clearRect(0,0,360,720);
+ if(!reduced){const cx=180,cy=300,tt=ms-.28;if(tt>0)for(const p of P){const u=tt-p.delay;if(u<=0)continue;
+   const fade=1-seg(u,1.2,1.9);if(fade<=0)continue;
+   const x=cx+p.vx*u*(1-.35*u),y=cy+p.vy*u+520*u*u;ctx.save();ctx.globalAlpha=fade;ctx.translate(x,y);ctx.rotate(p.rot+p.vr*u);ctx.fillStyle=p.c;ctx.fillRect(-p.w/2,-p.h/2,p.w,p.h);ctx.restore()}
+   // ribbons / streamers: head follows a drag+gravity path, the body trails behind it and flutters
+   for(const k of R){const u0=tt-k.delay;if(u0<=0)continue;const fade=1-seg(u0,k.life-.5,k.life);if(fade<=0)continue;
+     const pos=u=>({x:k.ox+k.vx*(1-Math.exp(-2.2*u))/2.2,y:k.oy+k.vy*(1-Math.exp(-2.2*u))/2.2+.5*k.g*u*u});
+     ctx.save();ctx.globalAlpha=fade;ctx.strokeStyle=k.c;ctx.lineCap='round';ctx.lineJoin='round';
+     let prev=null;
+     for(let j=0;j<=k.len;j++){const u=u0-j*.016;if(u<0)break;const q=pos(u);
+       const q2=pos(u+.01);let dx=q2.x-q.x,dy=q2.y-q.y;const L=Math.hypot(dx,dy)||1;const nx=-dy/L,ny=dx/L;
+       const f=Math.sin(u*k.fr+j*.55+k.ph)*k.amp*Math.min(1,j/6);
+       const pt={x:q.x+nx*f,y:q.y+ny*f};
+       if(prev){ctx.lineWidth=k.w*(1-j/(k.len*1.4));ctx.beginPath();ctx.moveTo(prev.x,prev.y);ctx.lineTo(pt.x,pt.y);ctx.stroke()}
+       prev=pt}
+     ctx.restore()}
+ }
+}
+function show(i){const a=A[i];$('g').textContent=a.g;$('s').textContent=a.s;$('title').textContent=a.t;$('desc').textContent=a.d;
+ if(qn>1)$('cnt').textContent=`${qi+1} OF ${qn}`}
+function play(list){cancelAnimationFrame(raf);queue=list;qn=list.length;qi=0;next()}
+function next(){seed();show(queue[qi]);const t0=performance.now();
+ (function loop(now){const t=clamp((now-t0)/DUR);frame(t);if(t<1)raf=requestAnimationFrame(loop);else{ // hold final
+   if(qi<qn-1){setTimeout(()=>{qi++;next()},1100)}}})(t0)}
+document.querySelectorAll('.ctl button[data-i]').forEach(b=>b.onclick=()=>{document.querySelectorAll('.ctl button').forEach(x=>x.classList.remove('on'));b.classList.add('on');play([+b.dataset.i])});
+$('multi').onclick=()=>play([1,0]);
+$('rm').onclick=e=>{reduced=!reduced;e.target.textContent='Reduced motion: '+(reduced?'on':'off');play([queue[qi]??0])};
+$('btn').onclick=()=>play([queue[qi]??0]);
+window.__frame=(i,t)=>{queue=[i];qn=1;qi=0;seed();show(i);frame(t)};
+play([0]);
+</script></body></html>
